@@ -8,7 +8,7 @@
 
 **Project brief.** [README](../../../README.md)
 
-**Research question.** Compared with fixed-window smoothing, how does adaptive smoothing affect residual shake and preservation of deliberate pans, and what does it cost in retained image area and processing time?
+**Research question.** Under the same minimum retained image area, how does adaptive smoothing compare with fixed-window smoothing on residual shake, preservation of deliberate pans, and processing time?
 
 ## Scope and completion criteria
 
@@ -25,7 +25,7 @@
 - [ ] Create a deterministic, textured synthetic MP4 with a known alternating horizontal displacement. Use separate in-memory synthetic frames to check motion estimation without codec artifacts. A 6 px right shift should be estimated within 1 px. A flat frame should return an identity transform with the estimate flagged as invalid.
 - [ ] Implement `estimate_motion(previous_gray, current_gray)` returning a 3×3 previous-to-current similarity transform and a validity flag. Detect corners, track with pyramidal Lucas–Kanade, and fit with `estimateAffinePartial2D` and RANSAC. Log invalid estimates and use identity for those frame pairs.
 - [ ] Implement `compose_path(transforms)` and `smooth_fixed(path, radius)`. Start at identity and left-compose each previous-to-current transform. Smooth x/y translation, unwrapped angle, and log scale with a centered moving average and edge padding. Start with a radius of roughly 0.25 seconds in frames, then keep the chosen baseline radius fixed across the final evaluation.
-- [ ] Implement `correction_matrices(original, smoothed)` with `W[i] = S[i] @ inv(P[i])`, where `P` and `S` map the first frame into original and smoothed frame coordinates. `render_video(...)` applies `W[i]` with `warpAffine`. Find a centered crop with the original aspect ratio contained in every valid warped frame and resize it back to the input size. Record the retained area before resizing. Fail clearly if the clip has no usable common crop.
+- [ ] Implement `correction_matrices(original, smoothed)` with `W[i] = S[i] @ inv(P[i])`, where `P` and `S` map the first frame into original and smoothed frame coordinates. `render_video(...)` applies `W[i]` with `warpAffine`. Both modes accept the same minimum retained-area fraction. Attenuate corrections toward identity when needed to satisfy it and log the applied corrections. Find a centered crop with the original aspect ratio contained in every valid warped frame and resize it back to the input size. Record the retained area before resizing. Fail clearly if the clip has no usable common crop.
 - [ ] Implement `python stabilize.py input.mp4 --mode fixed --output outputs/fixed.mp4 --comparison outputs/fixed-comparison.mp4`. Document setup and the command in English. An unreadable input or an unavailable writer should exit nonzero with a clear message.
 - [ ] Verify with `python -m pytest tests/test_baseline.py -q`. Check that a known translation followed by rotation composes in the correct order and that the correction maps the original path to the smoothed path. Check that a two-frame clip retains both frames, an invalid input exits nonzero, known alternating shake decreases, and the crop introduces no border pixels. Reopen both MP4s and verify frame count, input-sized stabilized frames, and double-width comparison frames. Commit the baseline and its run instructions together.
 
@@ -34,9 +34,9 @@
 **Files.** Extend `stabilizer/trajectory.py` and `stabilize.py`. Add focused trajectory checks in `tests/test_adaptive.py`.
 
 - [ ] Define synthetic trajectories for a static camera with alternating shake and for a pan that starts and stops with shake superimposed. Save the intended trajectory independently of the noisy one.
-- [ ] Implement `smooth_adaptive(path, short_radius, long_radius)` returning the smoothed path and short-window weights. In a local window, calculate the length of the sum of the x/y displacement vectors divided by the sum of their lengths. Use this ratio as the short-window weight and use zero when the sum of the lengths is zero. Blend the two smoothed paths in the same translation, angle, and log-scale coordinates as the baseline. Log the weights for trajectory plots.
+- [ ] Implement `smooth_adaptive(path, short_radius, long_radius)` returning the smoothed path and short-window weights. Estimate a local motion trend and measure deviations from it. Use both signals to choose smoothing strength, and log the signals and weights. Document the final rule and units after development tests.
 - [ ] Expose `--mode adaptive` through the existing command. Record the radii and the exact blending rule. Tune on development clips and freeze the settings before final evaluation.
-- [ ] Verify with `python -m pytest tests/test_adaptive.py -q`. Check that static input stays static, windows longer than the clip return the original frame count with finite values, and the pan fixture receives greater short-window weight during sustained motion than during alternating shake. Run both CLI modes on the same clip and check the output files. Commit the adaptive mode and its checks together.
+- [ ] Verify with `python -m pytest tests/test_adaptive.py -q`. Check that static input stays static, windows longer than the clip return the original frame count with finite values, and the fluctuation diagnostic distinguishes a 3 px/frame pan from alternating 1 and 5 px steps. Evaluate start/stop transitions separately. Run both CLI modes on the same clip and check the output files. Commit the adaptive mode and its checks together.
 
 ## Task 3 · Run the comparison by December 11
 

@@ -1,6 +1,6 @@
 # Literature Review Notes
 
-**Research question.** Compared with fixed-window smoothing, how does adaptive smoothing affect residual shake and preservation of deliberate pans, and what does it cost in retained image area and processing time?
+**Research question.** Under the same minimum retained image area, how does adaptive smoothing compare with fixed-window smoothing on residual shake, preservation of deliberate pans, and processing time?
 
 These are starting notes for the report's Related Work section. The source list and reading questions are in place. Detailed notes on the experiments, datasets, and limitations are pending.
 
