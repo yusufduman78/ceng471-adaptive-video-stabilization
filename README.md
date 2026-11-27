@@ -8,6 +8,20 @@ Yusuf Duman · Individual project · ID22
 
 Reduce unwanted camera shake in handheld videos while preserving intentional motion such as panning. The planned Python and OpenCV application will take a video file and produce a stabilized video, along with a side-by-side comparison and evaluation metrics.
 
+## Where to start
+
+The first milestone is a command-line tool that takes a short MP4 and produces a stabilized MP4 and a side-by-side comparison. Start with a fixed-window moving average so the adaptive method has a baseline that uses the same motion estimates, warping, and crop policy. Project documentation, command help, report, and slides will be written in English.
+
+| Target | Milestone | Completion evidence |
+| --- | --- | --- |
+| December 2 | Fixed-window baseline | Stabilized and side-by-side MP4s from a short synthetic clip. |
+| December 7 | Adaptive smoothing | Both modes run on identical inputs, with a deterministic check on a synthetic pan with shake. |
+| December 11 | Evaluation | Comparison table, trajectory plots, representative frames, and documented failure cases. |
+| December 15 | Report and demo rehearsal | Draft PDF, slides, and a live run from the documented setup. |
+| December 16 | Final package | Verified runnable submission and a recorded Git revision. |
+
+See the [implementation plan](docs/superpowers/plans/2026-11-27-video-stabilization.md) for commands, checks, and experiment design.
+
 ## Proposed method
 
 1. Detect trackable features and use Lucas–Kanade optical flow to match them across consecutive frames.
