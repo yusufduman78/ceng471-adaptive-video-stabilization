@@ -39,10 +39,11 @@ Record a residual jitter metric, retained image area, and processing time per fr
 
 **Deadline:** December 17, 2026.
 
-- [ ] Technical report as a PDF of at least 15 pages, including related work, algorithms, data, implementation, experiments, limitations, individual contributions, and references.
+- [ ] Technical report as a PDF of at least 15 pages. Analyze related work, explain the algorithms and their parameters, document the dataset, and interpret the measured results and limitations.
 - [ ] Runnable source code, dependency and execution instructions, and datasets or links needed to reproduce the experiments.
-- [ ] Presentation slides, at least 10 minutes of in-class presentation, a 5-minute Q&A, and a live application demo.
-- [ ] Cite external sources and identify any reused or adapted code. Provide the repository link and an identifiable submission revision.
+- [ ] Presentation slides, at least 10 minutes of face-to-face presentation, a 5-minute Q&A, and a live application demo that shows the input, intermediate stages, and output.
+- [ ] Cite external sources and identify any reused or adapted code. Document individual contributions and learning outcomes. Provide the repository link and an identifiable submission revision.
+- [ ] Be prepared to explain the algorithms, code, dependencies, datasets, and results. The course guidelines assign a grade of zero when a student cannot demonstrate sufficient technical understanding.
 
 ## Starting references
 

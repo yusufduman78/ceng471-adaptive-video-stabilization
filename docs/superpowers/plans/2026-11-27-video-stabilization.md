@@ -8,17 +8,20 @@
 
 **Project brief.** [README](../../../README.md)
 
+**Research question.** Compared with fixed-window smoothing, how does adaptive smoothing affect residual shake and preservation of deliberate pans, and what does it cost in retained image area and processing time?
+
 ## Scope and completion criteria
 
 - The first release processes short, single-shot, constant-frame-rate MP4s offline. Output is silent video at the input frame rate and frame dimensions. Hard cuts are split into separate clips during dataset preparation.
 - The first working milestone produces a baseline result and side-by-side video with one documented command. The research milestone adds an adaptive mode and evaluates it with the same inputs as the baseline.
 - The report, slides, user-facing messages, and project documentation are in English. Record sources, reuse, and licenses as they are introduced.
-- Final hand-in includes the minimum 15-page PDF, slides, runnable code, setup commands, data or data links, and an identifiable Git revision. Rehearse a presentation of at least 10 minutes, a live demo, and a 5-minute Q&A. The deadline is December 17, 2026.
+- Final hand-in includes the minimum 15-page PDF, slides, runnable code, setup commands, data or data links, and an identifiable Git revision. Rehearse a face-to-face presentation of at least 10 minutes, a live demo, and a 5-minute Q&A. The deadline in the course announcement is December 17, 2026.
 
 ## Task 1 · Produce a fixed-window baseline by December 2
 
 **Files.** `requirements.txt` for dependencies, `stabilize.py` for the command-line entry point and video I/O, `stabilizer/motion.py` for frame-to-frame estimates, `stabilizer/trajectory.py` for trajectory and smoothing, `stabilizer/render.py` for warping and crop, and `tests/test_baseline.py` for regression checks.
 
+- [ ] Start the literature review with the two papers in the README. For each, capture the problem, method, data, findings, limitations, and what informs this implementation. For each external repository examined, record its URL, authors, license, relevant files, and any code reused or adapted. Identify the original project work and cite outside material as it is introduced.
 - [ ] Create a deterministic, textured synthetic MP4 with a known alternating horizontal displacement. Use separate in-memory synthetic frames to check motion estimation without codec artifacts. A 6 px right shift should be estimated within 1 px. A flat frame should return an identity transform with the estimate flagged as invalid.
 - [ ] Implement `estimate_motion(previous_gray, current_gray)` returning a 3×3 previous-to-current similarity transform and a validity flag. Detect corners, track with pyramidal Lucas–Kanade, and fit with `estimateAffinePartial2D` and RANSAC. Log invalid estimates and use identity for those frame pairs.
 - [ ] Implement `compose_path(transforms)` and `smooth_fixed(path, radius)`. Start at identity and left-compose each previous-to-current transform. Smooth x/y translation, unwrapped angle, and log scale with a centered moving average and edge padding. Start with a radius of roughly 0.25 seconds in frames, then keep the chosen baseline radius fixed across the final evaluation.
@@ -46,6 +49,6 @@
 
 ## Task 4 · Prepare the report, slides, and live demo by December 16
 
-- [ ] By December 15, draft the report around the research question, related work, how the code connects to the algorithms, dataset provenance, experimental protocol, comparisons, limitations, and individual contributions. Include readable figures and citations. Draft slides using the same measured results.
-- [ ] Rehearse with one deliberate pan and a second clip that shows a limitation. Run from the documented command, show intermediate tracks and trajectory plots, and navigate to the motion estimation, smoothing, and warping code during the demo.
-- [ ] By December 16, repeat setup and the demo in a fresh environment. Check the PDF page count, slide timing, data access, and repository instructions. Record the final Git revision and preserve the exact settings used for the figures and tables.
+- [ ] By December 15, draft the report using the course's required sections. Include the cover page with student and group details, abstract and keywords, introduction, related work, methodology, datasets and preparation, implementation, experiments and results, discussion, individual contributions and learning outcomes, conclusion and future work, and references and supporting material. Connect each main algorithm to the source code and explain its inputs, outputs, parameters, and edge handling. Use numbered figures and tables for original frames, intermediate stages, final outputs, and measured results. Draft slides using the same findings.
+- [ ] Rehearse with one deliberate pan and a second clip that shows a limitation. Run from the documented command, show inputs, intermediate tracks or trajectories, and outputs, then navigate to the motion estimation, smoothing, and warping code. Practice explaining why the parameters and metrics were chosen and what a failure case reveals during the Q&A.
+- [ ] By December 16, repeat setup and the demo in a fresh environment. Record the OS, Python and dependency versions, and hardware. Check the PDF page count, slide timing, data access, and repository instructions. Verify that the submitted code, the demonstration, and the reported experiments correspond to the same identifiable revision and settings.
