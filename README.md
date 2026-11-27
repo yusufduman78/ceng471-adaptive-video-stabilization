@@ -1,0 +1,37 @@
+# Adaptive Video Stabilization Using Image Processing Techniques
+
+CENG471 Introduction to Image Processing · Fall 2026–2027
+
+Yusuf Duman · Individual project · ID22
+
+## Objective
+
+Reduce unwanted camera shake in handheld videos while preserving intentional motion such as panning. The planned Python and OpenCV application will take a video file and produce a stabilized video, along with a side-by-side comparison and evaluation metrics.
+
+## Proposed method
+
+1. Detect trackable features and use Lucas–Kanade optical flow to match them across consecutive frames.
+2. Estimate global motion with a robust partial affine transform and accumulate the frame-to-frame motion to obtain a camera trajectory.
+3. Implement a fixed-window smoothing baseline. Compare it with an adaptive variant that adjusts smoothing strength based on sustained motion and short-term jitter.
+4. Compute the correction from the original and smoothed trajectories, warp the frames, and record the crop needed to handle invalid borders.
+
+## Evaluation plan
+
+Compare the input, fixed-window baseline, and adaptive variant on the same clips. Include stationary handheld shots, deliberate pans, walking footage, and clips with motion blur or moving foreground objects. Use synthetic clips with known camera motion to evaluate how much intended motion is retained.
+
+Record a residual jitter metric, retained image area, and processing time per frame. Log clip sources and licenses, frame ranges, and settings so the comparisons can be reproduced.
+
+## Course submission
+
+**Deadline:** December 17, 2026.
+
+- [ ] Technical report as a PDF of at least 15 pages, including related work, algorithms, data, implementation, experiments, limitations, individual contributions, and references.
+- [ ] Runnable source code, dependency and execution instructions, and datasets or links needed to reproduce the experiments.
+- [ ] Presentation slides, at least 10 minutes of in-class presentation, a 5-minute Q&A, and a live application demo.
+- [ ] Cite external sources and identify any reused or adapted code. Provide the repository link and an identifiable submission revision.
+
+## Starting references
+
+- [Grundmann, Kwatra, and Essa. Auto-Directed Video Stabilization with Robust L1 Optimal Camera Paths. CVPR 2011.](https://research.google/pubs/auto-directed-video-stabilization-with-robust-l1-optimal-camera-paths/)
+- [Matsushita et al. Full-Frame Video Stabilization with Motion Inpainting. IEEE TPAMI, 2006.](https://pubmed.ncbi.nlm.nih.gov/16792103/)
+- [OpenCV documentation on optical flow.](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html)
