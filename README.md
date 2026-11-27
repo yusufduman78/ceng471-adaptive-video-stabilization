@@ -45,8 +45,6 @@ Record a residual jitter metric, retained image area, and processing time per fr
 - [ ] Cite external sources and identify any reused or adapted code. Document individual contributions and learning outcomes. Provide the repository link and an identifiable submission revision.
 - [ ] Be prepared to explain the algorithms, code, dependencies, datasets, and results. The course guidelines assign a grade of zero when a student cannot demonstrate sufficient technical understanding.
 
-## Starting references
+## Related work
 
-- [Grundmann, Kwatra, and Essa. Auto-Directed Video Stabilization with Robust L1 Optimal Camera Paths. CVPR 2011.](https://research.google/pubs/auto-directed-video-stabilization-with-robust-l1-optimal-camera-paths/)
-- [Matsushita et al. Full-Frame Video Stabilization with Motion Inpainting. IEEE TPAMI, 2006.](https://pubmed.ncbi.nlm.nih.gov/16792103/)
-- [OpenCV documentation on optical flow.](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html)
+The [literature review notes](docs/literature-review.md) track the starting papers, questions to investigate, and how the evidence informs the baseline, adaptive method, and experiments.
