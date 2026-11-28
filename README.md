@@ -24,7 +24,7 @@ The first milestone is a command-line tool that takes a short MP4 and produces a
 
 See the [implementation plan](docs/superpowers/plans/2026-11-27-video-stabilization.md) for commands, checks, and experiment design.
 
-## Run the fixed-window baseline
+## Run fixed and adaptive stabilization
 
 Use Python 3.9–3.13. Input is a short, single-shot, constant-frame-rate MP4 with even dimensions. The tool produces silent MP4s and preserves the input frame rate and frame size in the stabilized output.
 
@@ -35,9 +35,11 @@ python -m pip install -r requirements.txt
 python generate_fixture.py outputs/synthetic-pan.mp4
 python stabilize.py outputs/synthetic-pan.mp4 --output outputs/fixed.mp4 \
   --comparison outputs/fixed-comparison.mp4 --diagnostics outputs/fixed.json
+python stabilize.py outputs/synthetic-pan.mp4 --mode adaptive --output outputs/adaptive.mp4 \
+  --comparison outputs/adaptive-comparison.mp4 --diagnostics outputs/adaptive.json
 ```
 
-The comparison shows the input on the left and the stabilized output on the right. The default smoothing radius is 0.25 seconds. The default minimum retained image area is 90%. Both values can be set from the CLI. A common centered crop keeps the framing consistent across frames. The diagnostic file records which motion estimates were rejected and how much each correction was applied.
+The comparison shows the input on the left and the stabilized output on the right. Both modes use a 90% minimum retained image area by default. The fixed smoother uses a radius of 0.25 seconds. The adaptive smoother can blend that with a 0.125-second radius when the motion changes. A common centered crop within each run keeps its framing consistent. The diagnostics record the motion path, applied corrections, and adaptive decisions. See the [adaptive method and development results](docs/adaptive-smoothing.md).
 
 Install `pytest==8.4.2` and run `python -m pytest -q` to verify the baseline.
 

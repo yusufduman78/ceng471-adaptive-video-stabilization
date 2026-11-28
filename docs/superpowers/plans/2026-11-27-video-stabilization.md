@@ -34,9 +34,9 @@
 **Files.** Extend `stabilizer/trajectory.py` and `stabilize.py`. Add focused trajectory checks in `tests/test_adaptive.py`.
 
 - [ ] Define synthetic trajectories for a static camera with alternating shake and for a pan that starts and stops with shake superimposed. Save the intended trajectory independently of the noisy one.
-- [ ] Implement `smooth_adaptive(path, short_radius, long_radius)` returning the smoothed path and short-window weights. Estimate a local motion trend and measure deviations from it. Use both signals to choose smoothing strength, and log the signals and weights. Document the final rule and units after development tests.
-- [ ] Expose `--mode adaptive` through the existing command. Record the radii and the exact blending rule. Tune on development clips and freeze the settings before final evaluation.
-- [ ] Verify with `python -m pytest tests/test_adaptive.py -q`. Check that static input stays static, windows longer than the clip return the original frame count with finite values, and the fluctuation diagnostic distinguishes a 3 px/frame pan from alternating 1 and 5 px steps. Evaluate start/stop transitions separately. Run both CLI modes on the same clip and check the output files. Commit the adaptive mode and its checks together.
+- [x] Implement adaptive smoothing with separate before and after velocity windows. Use the change between their means and the fluctuation around those means to blend two centered smoothers. See the [method, settings, and development measurements](../../adaptive-smoothing.md).
+- [x] Expose `--mode adaptive` through the existing command. Freeze the development settings before final evaluation.
+- [x] Verify `python -m pytest tests/test_adaptive.py -q`. Check static input, short clips, unreliable motion, the equal-mean 3 px versus 1/5 px example, paired CLI output, and the crop constraint. Report pan starts and stops in separate windows.
 
 ## Task 3 · Run the comparison by December 11
 

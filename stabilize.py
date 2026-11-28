@@ -1,4 +1,4 @@
-"""Stabilize a short single-shot MP4 with fixed-window smoothing."""
+"""Stabilize a short single-shot MP4 with fixed or adaptive smoothing."""
 import argparse
 import json
 import math
@@ -11,7 +11,7 @@ import numpy as np
 
 from stabilizer.motion import estimate_motion
 from stabilizer.render import constrain_corrections, warp_and_crop
-from stabilizer.trajectory import compose_path, correction_matrices, smooth_fixed
+from stabilizer.trajectory import compose_path, correction_matrices, smooth_adaptive, smooth_fixed
 
 
 def scan_video(source):
@@ -83,7 +83,21 @@ def write_video(source, output, comparison, width, height, fps, corrections, cro
 def stabilize(args):
     width, height, fps, original, invalid = scan_video(args.input)
     radius = min(round(args.radius_seconds * fps), len(original) - 1)
-    smoothed = smooth_fixed(original, radius)
+    diagnostics_settings = {}
+    if args.mode == "adaptive":
+        short_radius = min(round(args.short_radius_seconds * fps), len(original) - 1)
+        trend_radius = max(2, round(args.trend_radius_seconds * fps))
+        valid_steps = np.ones(len(original) - 1, dtype=bool)
+        valid_steps[np.asarray(invalid, dtype=int) - 1] = False
+        smoothed, signals = smooth_adaptive(
+            original, short_radius, radius, trend_radius, (width, height), fps, valid_steps
+        )
+        diagnostics_settings = {
+            "short_radius_frames": short_radius, "trend_radius_frames": trend_radius,
+            "adaptive": {name: np.asarray(values).tolist() for name, values in signals.items()},
+        }
+    else:
+        smoothed = smooth_fixed(original, radius)
     corrections = correction_matrices(original, smoothed)
     applied, crop, strengths = constrain_corrections(
         corrections, width, height, args.min_retained_area
@@ -91,7 +105,7 @@ def stabilize(args):
     left, top, right, bottom = crop
     area = (right - left) * (bottom - top) / (width * height)
     summary = {
-        "mode": args.mode, "fps": fps, "frame_count": len(original),
+        "mode": args.mode, "fps": fps, "frame_count": len(original), "width": width, "height": height,
         "radius_frames": radius, "minimum_retained_area": args.min_retained_area,
         "retained_area": area, "crop_xyxy": crop, "invalid_motion_frames": invalid,
         "attenuated_frames": int(np.count_nonzero(strengths < 1)),
@@ -106,7 +120,8 @@ def stabilize(args):
         if args.diagnostics is not None:
             diagnostics = stage_output(temporary, args.diagnostics)
             details = {
-                **summary, "estimated_path": original.tolist(), "smoothed_path": smoothed.tolist(),
+                **summary, **diagnostics_settings,
+                "estimated_path": original.tolist(), "smoothed_path": smoothed.tolist(),
                 "applied_corrections": applied.tolist(), "correction_strengths": strengths.tolist(),
             }
             diagnostics.write_text(json.dumps(details, indent=2, allow_nan=False) + "\n")
@@ -119,11 +134,16 @@ def stabilize(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
-    parser.add_argument("--mode", choices=["fixed"], default="fixed")
+    parser.add_argument("--mode", choices=["fixed", "adaptive"], default="fixed")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--comparison", type=Path, help="Optional side-by-side MP4.")
     parser.add_argument("--diagnostics", type=Path, help="Optional JSON with per-frame transforms.")
-    parser.add_argument("--radius-seconds", type=float, default=0.25)
+    parser.add_argument("--radius-seconds", type=float, default=0.25,
+                        help="Fixed radius or adaptive long radius (default 0.25).")
+    parser.add_argument("--short-radius-seconds", type=float, default=0.125,
+                        help="Adaptive short smoothing radius (default 0.125).")
+    parser.add_argument("--trend-radius-seconds", type=float, default=0.25,
+                        help="Adaptive velocity context per side (default 0.25).")
     parser.add_argument("--min-retained-area", type=float, default=0.90)
     args = parser.parse_args()
     video_paths = [args.input, args.output, args.comparison]
@@ -138,6 +158,11 @@ def main():
         parser.error("Minimum retained area must be in (0, 1].")
     if not math.isfinite(args.radius_seconds) or args.radius_seconds < 0:
         parser.error("Smoothing radius must be finite and nonnegative.")
+    if args.mode == "adaptive":
+        if not 0 <= args.short_radius_seconds <= args.radius_seconds:
+            parser.error("Adaptive short radius must be between zero and the long radius.")
+        if not math.isfinite(args.trend_radius_seconds) or args.trend_radius_seconds <= 0:
+            parser.error("Adaptive trend radius must be positive and finite.")
     try:
         summary = stabilize(args)
     except (ValueError, OSError, OverflowError, cv2.error, np.linalg.LinAlgError) as error:
