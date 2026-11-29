@@ -56,6 +56,8 @@ Compare the input, fixed-window baseline, and adaptive variant on the same clips
 
 Record a residual jitter metric, retained image area, and processing time per frame. Log clip sources and licenses, frame ranges, and settings so the comparisons can be reproduced.
 
+The [held-out evaluation](docs/results.md) includes the protocol, results, and reproduction commands.
+
 ## Course submission
 
 **Deadline:** December 17, 2026.

@@ -167,7 +167,7 @@ def evaluate_clip(row, output_dir, regions, repetitions):
 
 def write_table(path, rows, fields):
     with path.open("w", newline="") as target:
-        writer = csv.DictWriter(target, fieldnames=fields)
+        writer = csv.DictWriter(target, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 

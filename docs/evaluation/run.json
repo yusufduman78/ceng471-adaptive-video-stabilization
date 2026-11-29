@@ -1,0 +1,171 @@
+{
+  "git_revision": "dda4b84795528ed13d5a003d63bd138bdef9422e",
+  "python": "3.9.6",
+  "numpy": "2.0.2",
+  "opencv": "4.12.0",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "Apple M5",
+  "opencv_threads": 10,
+  "manifest_sha256": "4901e94b4896c6381ab3f76670c63c13d6338c5bdfe7175f38cb546d2e8a0058",
+  "regions_sha256": "1e9401de39ec2b481892c4896665d0deb79cbb978aebc6991ff48c8bfed9e00a",
+  "settings": {
+    "radius_seconds": 0.25,
+    "short_radius_seconds": 0.125,
+    "trend_radius_seconds": 0.25,
+    "min_retained_area": 0.9
+  },
+  "timing_repetitions": 3,
+  "included_all_held_out": true,
+  "runs": {
+    "syn_stationary_eval": {
+      "input_sha256": "0e2cf0d5d228f5bab935ef2ff8eb3b204c0b63b9497ebb771531cfb5473be715",
+      "timing_ms_per_frame": {
+        "fixed": [
+          2.768445133333333,
+          2.780546874999999,
+          2.7551687499999997
+        ],
+        "adaptive": [
+          2.799603466666666,
+          2.807497916666667,
+          2.8068687500000022
+        ]
+      }
+    },
+    "syn_steady_pan_eval": {
+      "input_sha256": "1d98d2e537dd8b11b1ff6d26c33fd3ea093fbc6f7ec6a6d80d3d12a192c242f2",
+      "timing_ms_per_frame": {
+        "fixed": [
+          3.002611458333334,
+          3.0273496499999997,
+          3.003125000000003
+        ],
+        "adaptive": [
+          3.046291324999998,
+          3.021842008333335,
+          3.0280142333333355
+        ]
+      }
+    },
+    "syn_alternating_pan_eval": {
+      "input_sha256": "abbe1dcd983a35447855b2879d073ecaa051e59a10e4a8e59d045040be563005",
+      "timing_ms_per_frame": {
+        "fixed": [
+          2.6812878499999986,
+          2.6739100749999967,
+          2.6730885416666648
+        ],
+        "adaptive": [
+          2.6778965333333313,
+          2.6873375000000013,
+          2.6715017416666673
+        ]
+      }
+    },
+    "syn_pan_start_stop_eval": {
+      "input_sha256": "e734e823c47ee52595d92009c8cbfc91bf121c525359a24ec6cbeb7badaf660b",
+      "timing_ms_per_frame": {
+        "fixed": [
+          2.7390364583333326,
+          2.729424300000005,
+          2.726672916666662
+        ],
+        "adaptive": [
+          2.7451940999999964,
+          2.7463704833333344,
+          2.7401954833333373
+        ]
+      }
+    },
+    "real_stationary_eval": {
+      "input_sha256": "976c73a25922e658378df6ed87fcd6fd4e42a36ae4447dcafcc1d9d27a0ed6a7",
+      "timing_ms_per_frame": {
+        "fixed": [
+          4.475887154166669,
+          4.478472220833329,
+          4.469770833333339
+        ],
+        "adaptive": [
+          4.490490624999999,
+          4.49191389166667,
+          4.546592537499998
+        ]
+      }
+    },
+    "real_pan_eval": {
+      "input_sha256": "79d0b22c2f46673952ebc466083c0a8370460cecc0f52185a1e35087f086dadd",
+      "timing_ms_per_frame": {
+        "fixed": [
+          5.820111458333328,
+          5.844347220833336,
+          5.8190322916666775
+        ],
+        "adaptive": [
+          5.821124479166666,
+          5.813955033333344,
+          5.811430379166685
+        ]
+      }
+    },
+    "real_walking_eval": {
+      "input_sha256": "4258221972fbc818aa572f305d55a3bb527b23a728151f091114ad698af5deea",
+      "timing_ms_per_frame": {
+        "fixed": [
+          5.5617215250000145,
+          5.5320954833333325,
+          5.495635070833356
+        ],
+        "adaptive": [
+          5.50921805416668,
+          5.5092493041666595,
+          5.51251475416666
+        ]
+      }
+    },
+    "real_parallax_eval": {
+      "input_sha256": "fe72aae452b2e830cbd55a93a38c67c31cde15feb9339f8e11a4c99a41974fbb",
+      "timing_ms_per_frame": {
+        "fixed": [
+          5.668872741666675,
+          5.683018920833316,
+          5.652746699999985
+        ],
+        "adaptive": [
+          5.743202775,
+          5.727330383333307,
+          5.917796183333332
+        ]
+      }
+    },
+    "real_blur_eval": {
+      "input_sha256": "0feb469850f2bcce8400e903a1579ba52a63c21b0518e09f75f7deca6c4973e4",
+      "timing_ms_per_frame": {
+        "fixed": [
+          4.042634774336307,
+          3.973873893805295,
+          4.003482300884951
+        ],
+        "adaptive": [
+          3.995918880530996,
+          3.988146199114994,
+          4.062416849557511
+        ]
+      }
+    },
+    "real_foreground_eval": {
+      "input_sha256": "11fa32d6b9528a5e8685d62989aac4574e95a0f97ef0aa1da6e5c21c59f137ca",
+      "timing_ms_per_frame": {
+        "fixed": [
+          5.849863541666699,
+          5.846470833333346,
+          5.875454341666674
+        ],
+        "adaptive": [
+          5.889959374999994,
+          5.858980729166656,
+          5.930479862499993
+        ]
+      }
+    }
+  }
+}
