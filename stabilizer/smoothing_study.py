@@ -12,7 +12,8 @@ from stabilizer.trajectory import (
 
 
 FRAME_COUNT = 128
-RADII = (round(FPS * 0.125), round(FPS * 0.25))
+RADII_SECONDS = (0.125, 0.25)
+RADII = tuple(round(FPS * seconds) for seconds in RADII_SECONDS)
 CROP_FLOORS = (0.85, 0.90, 0.95)
 METHODS = ("original", "fixed_short", "fixed_long", "constant", "constant_guarded", "adaptive")
 MOTIONS = {"stationary", "steady_pan", "abrupt_pan", "gradual_pan", "roll_zoom"}
@@ -92,16 +93,19 @@ def motion_paths(case):
     return _centered_transform(parameters), _centered_transform(parameters + jitter), windows
 
 
-def fixed_paths(estimated):
-    return tuple(path_parameters(smooth_fixed(estimated, radius)) for radius in RADII)
+def fixed_paths(estimated, fps=FPS):
+    radii = (min(round(fps * seconds), len(estimated) - 1) for seconds in RADII_SECONDS)
+    return tuple(path_parameters(smooth_fixed(estimated, radius)) for radius in radii)
 
 
-def smoother_paths(estimated, rejected, weight):
-    short, long = fixed_paths(estimated)
+def smoother_paths(estimated, rejected, weight, *, frame_size=(WIDTH, HEIGHT), fps=FPS):
+    short, long = fixed_paths(estimated, fps)
+    radii = (min(round(fps * seconds), len(estimated) - 1) for seconds in RADII_SECONDS)
+    trend_radius = max(2, round(fps * RADII_SECONDS[1]))
     valid = np.ones(len(estimated) - 1, dtype=bool)
     valid[np.asarray(rejected, dtype=int) - 1] = False
     adaptive, details = smooth_adaptive(
-        estimated, *RADII, RADII[1], (WIDTH, HEIGHT), FPS, valid_steps=valid
+        estimated, *radii, trend_radius, frame_size, fps, valid_steps=valid
     )
     return {
         "original": estimated,
