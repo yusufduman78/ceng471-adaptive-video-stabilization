@@ -1,0 +1,25 @@
+{
+  "revision": "541818892af087a68456a8affb889aee4d0b7fd2",
+  "python": "3.9.6",
+  "opencv": "4.12.0",
+  "calibration_revision": "3fd523c752089e998d1ac17a7c92484712ed59d9",
+  "short_window_weight": 0.30000000000000004,
+  "minimum_retained_area": 0.9,
+  "radii_seconds": [
+    0.125,
+    0.25
+  ],
+  "manifest_sha256": "b2caa754f1268fa683305d1b8b5bd6638251e4741e6b30c14e0a7a305155b49f",
+  "regions_sha256": "e4693a08c2753f456ccc07d611a90d7ceb670d10b435a45f325963be772c6cb6",
+  "calibration_sha256": "dac68dd18eda96ad5b9f94a81e390274aff7559d3ab64203b5dfeb747933174b",
+  "prepared_input_sha256": {
+    "pan_hewlett": "dbe4c346fed665b92b839ae4cd2d64fd4876efbf14669fe1e87a704b2c6539d7",
+    "pan_fence": "b9b2b7ad718367a413a3402f2a4cc2fe8c29a89c603cf9c3e55e604416355285",
+    "pan_colonnade": "2c876fbcc9db25a863f08eb594e8b5198c4cfe0ebfaa230371d2d2017e2872eb",
+    "walk_courtyard": "8b99a51d154ce8f776a0d3a85e512b01920f853148ce7cc81737d1a6dee47f33",
+    "walk_street": "356fb7de0c478c4dff164da0159609084285ed2cdd7f1faaa7f1a67b9427567a",
+    "parallax_facade": "1142702bd4cb61582affd9ad694f320b0cb94080b84c73764aea64af850ac922",
+    "parallax_lights": "4e959ea774920f4c223fb5ce06bf59d25771024070a071b383c9bdee745e8d75",
+    "stress_coastal_run": "a09ca979b806fade8a1b4d45ecb3d91382f76e77feec53178d5d86bae62ccdcc"
+  }
+}
