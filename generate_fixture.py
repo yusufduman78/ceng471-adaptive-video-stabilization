@@ -78,8 +78,13 @@ def fixture_frames(seed, frame_count, scenario="pan_start_stop", shake_scale=1.0
         raise ValueError("Shake scale must be finite and nonnegative.")
 
     intended, noisy = _build_paths(frame_count, scenario, float(shake_scale))
-    max_shift = float(np.max(np.abs(noisy[:, :2, 2]))) if frame_count else 0.0
-    max_angle = float(np.max(np.abs(np.arctan2(noisy[:, 1, 0], noisy[:, 0, 0])))) if frame_count else 0.0
+    return render_trajectory(seed, noisy), intended, noisy
+
+
+def render_trajectory(seed, path):
+    """Render a deterministic textured scene under a sequence of transforms."""
+    max_shift = float(np.max(np.abs(path[:, :2, 2]))) if len(path) else 0.0
+    max_angle = float(np.max(np.abs(np.arctan2(path[:, 1, 0], path[:, 0, 0])))) if len(path) else 0.0
     rot_reach = math.hypot(WIDTH, HEIGHT) * 0.5 * math.sin(max_angle)
     margin = 60 if (max_shift + rot_reach) <= 52 else math.ceil(max_shift + rot_reach) + 12
 
@@ -93,11 +98,10 @@ def fixture_frames(seed, frame_count, scenario="pan_start_stop", shake_scale=1.0
         cv2.rectangle(background, (x, y), (x + w, y + h), color, -1)
 
     viewport = np.array([[1.0, 0.0, -margin], [0.0, 1.0, -margin], [0.0, 0.0, 1.0]])
-    rendered = [
+    return [
         cv2.warpAffine(background, (transform @ viewport)[:2], (WIDTH, HEIGHT))
-        for transform in noisy
+        for transform in path
     ]
-    return rendered, intended, noisy
 
 
 def write_fixture(output, seed=471, frame_count=96, scenario="pan_start_stop", shake_scale=1.0, truth_output=None):
