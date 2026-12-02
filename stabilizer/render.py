@@ -21,7 +21,22 @@ def _fits(inverses, crop, width, height):
     )
 
 
-def constrain_corrections(corrections, width, height, minimum_area):
+def similarity_interpolator(transform):
+    """Return a function that attenuates a similarity correction toward identity."""
+    angle = math.atan2(transform[1, 0], transform[0, 0])
+    log_scale = math.log(math.hypot(transform[0, 0], transform[1, 0]))
+
+    def interpolate(strength):
+        scale = math.exp(strength * log_scale)
+        cosine = scale * math.cos(strength * angle)
+        sine = scale * math.sin(strength * angle)
+        x, y = strength * transform[:2, 2]
+        return np.array([[cosine, -sine, x], [sine, cosine, y], [0, 0, 1]])
+
+    return interpolate
+
+
+def constrain_corrections(corrections, width, height, minimum_area, *, interpolator=similarity_interpolator):
     """Fit a common centered crop, shrinking individual corrections when necessary."""
     budget_crop = _center_crop(width, height, math.sqrt(minimum_area))
     applied = corrections.copy()
@@ -29,19 +44,12 @@ def constrain_corrections(corrections, width, height, minimum_area):
     identity = np.eye(3)
 
     for index in np.flatnonzero(~_fits(np.linalg.inv(applied), budget_crop, width, height)):
-        # Interpolate the rotation and scale continuously toward identity.
-        transform = corrections[index]
-        angle = math.atan2(transform[1, 0], transform[0, 0])
-        log_scale = math.log(math.hypot(transform[0, 0], transform[1, 0]))
+        interpolate = interpolator(corrections[index])
         low, high = 0.0, 1.0
         applied[index] = identity
         for _ in range(20):
             strength = (low + high) / 2
-            scale = math.exp(strength * log_scale)
-            cosine = scale * math.cos(strength * angle)
-            sine = scale * math.sin(strength * angle)
-            x, y = strength * transform[:2, 2]
-            candidate = np.array([[cosine, -sine, x], [sine, cosine, y], [0, 0, 1]])
+            candidate = interpolate(strength)
             if _fits(np.linalg.inv(candidate), budget_crop, width, height):
                 low = strength
                 applied[index] = candidate

@@ -1,0 +1,9 @@
+clip_id,operation,texture_seed,frequency_hz,amplitude,phase
+shift_a,translation,4101,4.1,5.5,0.21
+shift_b,translation,4102,5.6,7.0,1.28
+roll_a,roll,4103,3.7,0.025,0.66
+roll_b,roll,4104,5.1,0.047,1.51
+zoom_a,zoom,4105,3.3,0.025,0.81
+zoom_b,zoom,4106,5.3,0.052,0.37
+shear_a,shear,4107,4.3,0.066,0.92
+shear_b,shear,4108,5.9,0.095,1.33
