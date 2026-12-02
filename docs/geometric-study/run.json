@@ -1,0 +1,31 @@
+{
+  "revision": "bafdd2d54dc823eead10d0da2b6d55e2ad554459",
+  "python": "3.9.6",
+  "opencv": "4.12.0",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "crop_floor": 0.9,
+  "smoothing_radius_seconds": 0.25,
+  "cases_sha256": "da35105e23622648012607d17e77387f80dfae26e0dd5e709ec7d367b4250c18",
+  "real_manifest_sha256": "b2caa754f1268fa683305d1b8b5bd6638251e4741e6b30c14e0a7a305155b49f",
+  "background_regions_sha256": "e4693a08c2753f456ccc07d611a90d7ceb670d10b435a45f325963be772c6cb6",
+  "synthetic_cases": [
+    "shift_a",
+    "shift_b",
+    "roll_a",
+    "roll_b",
+    "zoom_a",
+    "zoom_b",
+    "shear_a",
+    "shear_b"
+  ],
+  "real_cases": [
+    "pan_hewlett",
+    "pan_fence",
+    "pan_colonnade",
+    "walk_courtyard",
+    "walk_street",
+    "parallax_facade",
+    "parallax_lights",
+    "stress_coastal_run"
+  ]
+}
