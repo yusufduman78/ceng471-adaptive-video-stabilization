@@ -1,0 +1,124 @@
+{
+  "revision": "3fd523c752089e998d1ac17a7c92484712ed59d9",
+  "cases_sha256": "f39538929362cddeef072e5d34e091f1e9ebd8524947542d8fce9ca9b2c1993e",
+  "python": "3.9.6",
+  "opencv": "4.12.0",
+  "numpy": "2.0.2",
+  "fps": 24,
+  "radii_frames": [
+    3,
+    6
+  ],
+  "crop_floors": [
+    0.85,
+    0.9,
+    0.95
+  ],
+  "chosen_weight": 0.30000000000000004,
+  "calibration": [
+    {
+      "weight": 0.0,
+      "mean_target_rms_px": 0.4182229974636531
+    },
+    {
+      "weight": 0.05,
+      "mean_target_rms_px": 0.38818156113439956
+    },
+    {
+      "weight": 0.1,
+      "mean_target_rms_px": 0.3620539718506585
+    },
+    {
+      "weight": 0.15000000000000002,
+      "mean_target_rms_px": 0.3406997663602915
+    },
+    {
+      "weight": 0.2,
+      "mean_target_rms_px": 0.3249749895730499
+    },
+    {
+      "weight": 0.25,
+      "mean_target_rms_px": 0.315655949360047
+    },
+    {
+      "weight": 0.30000000000000004,
+      "mean_target_rms_px": 0.3132449013256081
+    },
+    {
+      "weight": 0.35000000000000003,
+      "mean_target_rms_px": 0.31786374176272997
+    },
+    {
+      "weight": 0.4,
+      "mean_target_rms_px": 0.32925195076937347
+    },
+    {
+      "weight": 0.45,
+      "mean_target_rms_px": 0.34684808315512405
+    },
+    {
+      "weight": 0.5,
+      "mean_target_rms_px": 0.36989474165737
+    },
+    {
+      "weight": 0.55,
+      "mean_target_rms_px": 0.3975389210822209
+    },
+    {
+      "weight": 0.6000000000000001,
+      "mean_target_rms_px": 0.42893028250415344
+    },
+    {
+      "weight": 0.65,
+      "mean_target_rms_px": 0.4633034422220549
+    },
+    {
+      "weight": 0.7000000000000001,
+      "mean_target_rms_px": 0.5000216846239159
+    },
+    {
+      "weight": 0.75,
+      "mean_target_rms_px": 0.5385816429593169
+    },
+    {
+      "weight": 0.8,
+      "mean_target_rms_px": 0.5785958035035678
+    },
+    {
+      "weight": 0.8500000000000001,
+      "mean_target_rms_px": 0.6197686351813696
+    },
+    {
+      "weight": 0.9,
+      "mean_target_rms_px": 0.6618745241963182
+    },
+    {
+      "weight": 0.9500000000000001,
+      "mean_target_rms_px": 0.704740071356484
+    },
+    {
+      "weight": 1.0,
+      "mean_target_rms_px": 0.7482307374884738
+    }
+  ],
+  "development": [
+    "dev_static_mix",
+    "dev_pan_tone",
+    "dev_abrupt_burst",
+    "dev_gradual_chirp"
+  ],
+  "holdout": [
+    "test_static_fast",
+    "test_static_slow",
+    "test_steady_chirp",
+    "test_steady_burst",
+    "test_abrupt_fast",
+    "test_abrupt_slow",
+    "test_abrupt_burst",
+    "test_gradual_mix",
+    "test_gradual_chirp",
+    "test_roll_zoom_slow",
+    "test_roll_zoom_fast",
+    "test_roll_zoom_clean"
+  ]
+}
