@@ -33,15 +33,23 @@ def track_correspondences(previous_gray, current_gray):
 
 def fit_similarity(previous, current):
     """Fit the existing robust similarity transform to a pair of point arrays."""
+    transform, valid, _ = fit_similarity_with_support(previous, current)
+    return transform, valid
+
+
+def fit_similarity_with_support(previous, current):
+    """Return the usable transform, acceptance flag, and RANSAC inlier count."""
+    if len(previous) < MIN_TRACKS:
+        return np.eye(3), False, 0
     affine, inliers = cv2.estimateAffinePartial2D(
         previous, current, method=cv2.RANSAC, ransacReprojThreshold=REPROJECTION_THRESHOLD
     )
     if affine is None or inliers is None or not np.isfinite(affine).all():
-        return np.eye(3), False
+        return np.eye(3), False, 0
     count = np.count_nonzero(inliers)
     if count < MIN_TRACKS or count < 0.5 * inliers.size or np.linalg.det(affine[:, :2]) <= 0:
-        return np.eye(3), False
-    return np.vstack([affine, [0, 0, 1]]), True
+        return np.eye(3), False, count
+    return np.vstack([affine, [0, 0, 1]]), True, count
 
 
 def estimate_motion(previous_gray, current_gray):
