@@ -25,6 +25,9 @@ from stabilizer.motion import MIN_TRACKS, REPROJECTION_THRESHOLD
 from stabilizer.orb_motion import ORB_FEATURES, ORB_RATIO
 
 
+OPENCV_THREAD_REQUEST = 0
+
+
 def selected_rms(values, mask):
     return rms(values[mask]) if np.any(mask) else None
 
@@ -119,7 +122,8 @@ def main():
     if set(args.render) - set(real_ids):
         parser.error("--render must use an ID from the real manifest.")
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    cv2.setNumThreads(1)
+    # The macOS GCD backend ignores positive thread counts.
+    cv2.setNumThreads(OPENCV_THREAD_REQUEST)
     rows, stress_rows = [], []
     for name in CASE_NAMES:
         print(f"Measuring {name}", flush=True)
@@ -144,7 +148,8 @@ def main():
     record = dict(
         revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         python=platform.python_version(), opencv=cv2.__version__, platform=platform.platform(),
-        opencv_threads=cv2.getNumThreads(), timing_repeats=TIMING_REPEATS, rng_seed=471,
+        opencv_thread_request=OPENCV_THREAD_REQUEST, opencv_threads=cv2.getNumThreads(),
+        timing_repeats=TIMING_REPEATS, rng_seed=471,
         crop_floor=CROP_FLOOR, smoothing_radius_seconds=0.25, similarity_reprojection_px=REPROJECTION_THRESHOLD,
         similarity_min_inliers=MIN_TRACKS, orb_features=ORB_FEATURES, orb_ratio=ORB_RATIO,
         real_manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),

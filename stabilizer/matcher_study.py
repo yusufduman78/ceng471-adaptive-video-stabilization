@@ -18,11 +18,13 @@ def measure_matchers(frames):
     """Return fit diagnostics and a median end-to-end motion-estimation time."""
     timings = {mode: [] for mode in MATCHERS}
     results = {}
-    for _ in range(TIMING_REPEATS):
-        for mode, match_frames in MATCHERS.items():
+    modes = tuple(MATCHERS)
+    for repeat in range(TIMING_REPEATS):
+        order = modes if repeat % 2 == 0 else modes[::-1]
+        for mode in order:
             cv2.setRNGSeed(471)
             start = perf_counter()
-            pairs = match_frames(frames)
+            pairs = MATCHERS[mode](frames)
             fits = [fit_similarity_with_support(*pair) if pair is not None else (np.eye(3), False, 0)
                     for pair in pairs]
             timings[mode].append((perf_counter() - start) * 1_000 / len(pairs))
