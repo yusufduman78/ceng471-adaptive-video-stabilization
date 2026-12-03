@@ -58,6 +58,8 @@ Record a residual jitter metric, retained image area, and processing time per fr
 
 The [held-out evaluation](docs/results.md) includes the protocol, results, and reproduction commands.
 
+The [motion correspondence study](docs/motion-matcher-study.md) compares pyramidal Lucas–Kanade and ORB using the same camera-motion fit, smoother, and crop rule.
+
 ## Course submission
 
 **Deadline:** December 17, 2026.
