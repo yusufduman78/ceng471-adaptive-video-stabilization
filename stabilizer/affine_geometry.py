@@ -50,6 +50,23 @@ def smooth_affine(path, radius):
     return _affine_matrices(_centered_mean(parameters, radius)) if radius else path.copy()
 
 
+def smooth_affine_blend(path, short_radius, long_radius, short_weight):
+    """Blend two centered averages in affine polar coordinates."""
+    if short_radius < 0 or long_radius < 0:
+        raise ValueError("Smoothing radii must be nonnegative.")
+    if not 0 <= short_weight <= 1:
+        raise ValueError("Short-window weight must lie in [0, 1].")
+    if short_weight == 0:
+        return smooth_affine(path, long_radius)
+    if short_weight == 1:
+        return smooth_affine(path, short_radius)
+
+    parameters = _affine_parameters(np.asarray(path, dtype=float))
+    short = _centered_mean(parameters, short_radius)
+    long = _centered_mean(parameters, long_radius)
+    return _affine_matrices(long + short_weight * (short - long))
+
+
 def affine_interpolator(transform):
     """Return a callable interpolating from identity (0) to the affine transform (1)."""
     target = np.array(transform, dtype=float, copy=True)

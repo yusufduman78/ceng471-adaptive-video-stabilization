@@ -104,15 +104,33 @@ def background_triples(path, count, regions):
 def background_motion(path, corrections, regions):
     """Measure median point acceleration and track coverage before crop-resize."""
     count = len(corrections["original"])
+    return measure_background(background_triples(path, count, regions), corrections)
+
+
+def measure_background(triples, corrections, *, viewport=None, output_size=None):
+    """Evaluate common SIFT triples, optionally restricted to a shared output crop."""
+    count = len(corrections["original"])
     traces = {mode: np.full(count, np.nan) for mode in corrections}
     horizontal = {mode: np.full(count, np.nan) for mode in corrections}
     counts = np.zeros(count, dtype=int)
-    for frame, points in background_triples(path, count, regions):
+    for frame, points in triples:
         counts[frame] = points.shape[1]
         if counts[frame] < MIN_TRACKS:
             continue
-        for mode, applied in corrections.items():
-            xy = project(applied[frame - 1:frame + 2], points)
+        projected = {mode: project(applied[frame - 1:frame + 2], points)
+                     for mode, applied in corrections.items()}
+        if viewport is not None:
+            left, top, right, bottom = viewport
+            visible = np.logical_and.reduce([
+                np.all((xy >= [left, top]) & (xy <= [right - 1, bottom - 1]), axis=(0, 2))
+                for xy in projected.values()
+            ])
+            counts[frame] = np.count_nonzero(visible)
+            if counts[frame] < MIN_TRACKS:
+                continue
+            scale = np.asarray(output_size) / [right - left, bottom - top]
+            projected = {mode: xy[:, visible] * scale for mode, xy in projected.items()}
+        for mode, xy in projected.items():
             acceleration = xy[2] - 2 * xy[1] + xy[0]
             traces[mode][frame] = np.median(np.linalg.norm(acceleration, axis=1))
             horizontal[mode][frame] = np.median((xy[2, :, 0] - xy[0, :, 0]) / 2)
