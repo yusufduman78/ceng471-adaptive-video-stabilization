@@ -60,6 +60,8 @@ The [held-out evaluation](docs/results.md) includes the protocol, results, and r
 
 The [motion correspondence study](docs/motion-matcher-study.md) compares pyramidal Lucas–Kanade and ORB using the same camera-motion fit, smoother, and crop rule.
 
+The [end-to-end study](docs/end-to-end-study.md) compares the selected smoothing and geometry combinations and measures their sensitivity to the available crop.
+
 ## Course submission
 
 **Deadline:** December 17, 2026.
