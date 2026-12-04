@@ -74,6 +74,12 @@ def corrections(estimated, desired, size):
     return constrain_corrections(correction_matrices(estimated, desired), *size, FLOOR)
 
 
+def apply_smoothers(estimated, desired, size):
+    output = {mode: corrections(estimated, path, size) for mode, path in desired.items() if mode != "original"}
+    identity = np.repeat(np.eye(3)[None], len(estimated), axis=0)
+    return {"original": (identity, (0, 0, *size), np.ones(len(estimated))), **output}
+
+
 def prepare(split, sources):
     for case in cases(split):
         texture_ids = TEXTURES[split]
@@ -110,11 +116,12 @@ def evaluate_synthetic(clips, context, weight, sources, output_dir):
         fps = case["fps"]
         desired_clean = smoothers(clean, fps, size, context, weight)
         desired_shaken = smoothers(shaken, fps, size, context, weight)
-        applied = {mode: corrections(shaken[0], target, size) for mode, target in desired_shaken.items()}
+        applied = apply_smoothers(shaken[0], desired_shaken, size)
+        clean_outputs = apply_smoothers(clean[0], desired_clean, size)
         direction = np.array([np.cos(case["direction_rad"]), np.sin(case["direction_rad"])])
         center = np.array([(WIDTH - 1) / 2, (HEIGHT - 1) / 2, 1])
         for mode, (actual, crop, strengths) in applied.items():
-            clean_actual, _, _ = corrections(clean[0], desired_clean[mode], size)
+            clean_actual, _, _ = clean_outputs[mode]
             stabilized = actual @ noisy
             metrics = error_signals(clean_actual @ intended, stabilized, intended)
             rows.append(dict(**case, mode=mode, retained_area=area(crop, size),
@@ -163,7 +170,7 @@ def real_measurements(entries, regions, context, weight):
         verify_clip(source, width, height, fps, count)
         estimated = estimate_path(read_video(source, count))
         desired = smoothers(estimated, fps, size, context, weight)
-        applied = {mode: corrections(estimated[0], path, size) for mode, path in desired.items()}
+        applied = apply_smoothers(estimated[0], desired, size)
         traces, counts, horizontal = background_motion(source, {mode: data[0] for mode, data in applied.items()},
                                                       regions[clip])
         coverage = float(np.mean(counts[1:-1] >= MIN_TRACKS))

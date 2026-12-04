@@ -149,8 +149,8 @@ def main():
                         help="Adaptive short smoothing radius (default 0.125).")
     parser.add_argument("--trend-radius-seconds", type=float, default=0.25,
                         help="Adaptive velocity context per side (default 0.25).")
-    parser.add_argument("--direction-radius-seconds", type=float, default=0.50,
-                        help="Direction persistence context per side (default 0.50).")
+    parser.add_argument("--direction-radius-seconds", type=float, default=0.65,
+                        help="Direction persistence context per side (default 0.65).")
     parser.add_argument("--min-retained-area", type=float, default=0.90)
     args = parser.parse_args()
     video_paths = [args.input, args.output, args.comparison]
