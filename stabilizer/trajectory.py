@@ -43,6 +43,13 @@ def smooth_fixed(path, radius):
     return similarity_matrices(_centered_mean(path_parameters(path), radius))
 
 
+def smooth_constant(path, short_radius, long_radius, short_weight=0.30):
+    """Blend the two fixed-radius smoothers with one weight for the entire path."""
+    short = path_parameters(smooth_fixed(path, short_radius))
+    long = path_parameters(smooth_fixed(path, long_radius))
+    return similarity_matrices(long + short_weight * (short - long))
+
+
 def _direction_persistence(velocities, valid_steps, radius):
     """Measure net displacement divided by distance traveled over reliable steps."""
     masked = np.where(valid_steps[:, None], velocities, 0.0)

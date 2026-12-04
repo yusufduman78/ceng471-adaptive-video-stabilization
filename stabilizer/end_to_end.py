@@ -6,8 +6,8 @@ from stabilizer.affine_geometry import affine_interpolator, smooth_affine, smoot
 from stabilizer.geometric_models import FITTERS
 from stabilizer.geometric_study import frame_correspondences
 from stabilizer.render import constrain_corrections, similarity_interpolator
-from stabilizer.smoothing_study import RADII_SECONDS, fixed_paths
-from stabilizer.trajectory import compose_path, correction_matrices, similarity_matrices, smooth_adaptive, smooth_fixed
+from stabilizer.smoothing_study import RADII_SECONDS
+from stabilizer.trajectory import compose_path, correction_matrices, smooth_adaptive, smooth_constant, smooth_fixed
 
 
 CONFIGURATIONS = {
@@ -40,8 +40,7 @@ def required_corrections(path, valid, mode, fps, size, weight):
     elif smoother == "fixed":
         desired = smooth_fixed(path, long)
     elif smoother == "constant":
-        short_params, long_params = fixed_paths(path, fps)
-        desired = similarity_matrices(long_params + weight * (short_params - long_params))
+        desired = smooth_constant(path, short, long, weight)
     else:
         trend = max(2, round(fps * RADII_SECONDS[1]))
         desired, _ = smooth_adaptive(path, short, long, trend, size, fps, valid_steps=valid)

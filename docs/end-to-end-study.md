@@ -31,7 +31,7 @@ python scripts/compare_end_to_end.py --split dev --output-dir outputs/end-to-end
 python scripts/compare_end_to_end.py --render
 ```
 
-Preparation requires FFmpeg and verifies the recorded raw source hashes. The run logs whether the normalized files are byte-identical to the inputs of the correspondence study. Encoders on different systems may produce different file bytes.
+Preparation requires FFmpeg and checks the normalized geometry, frame rate, and decoded frame count. The follow-up real smoothing study verifies the raw hashes. The end-to-end run logs whether the normalized files are byte-identical to the inputs of the correspondence study. Encoders on different systems may produce different file bytes.
 
 ## Results
 

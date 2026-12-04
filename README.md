@@ -64,6 +64,8 @@ The [end-to-end study](docs/end-to-end-study.md) compares the selected smoothing
 
 The [direction-persistence study](docs/direction-persistence-study.md) tests the experimental `--mode adaptive-persistence` on deliberate pans, returns, and slow shake.
 
+The [course demo](docs/course-demo.md) includes installation and a live walkthrough of tracking, trajectory smoothing, and the stabilized output.
+
 ## Course submission
 
 **Deadline:** December 17, 2026.
