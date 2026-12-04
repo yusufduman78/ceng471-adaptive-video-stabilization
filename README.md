@@ -62,6 +62,8 @@ The [motion correspondence study](docs/motion-matcher-study.md) compares pyramid
 
 The [end-to-end study](docs/end-to-end-study.md) compares the selected smoothing and geometry combinations and measures their sensitivity to the available crop.
 
+The [direction-persistence study](docs/direction-persistence-study.md) tests the experimental `--mode adaptive-persistence` on deliberate pans, returns, and slow shake.
+
 ## Course submission
 
 **Deadline:** December 17, 2026.

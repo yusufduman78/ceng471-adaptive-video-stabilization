@@ -18,3 +18,38 @@ python -m pip install matplotlib==3.9.4
 python scripts/prepare_dataset.py --manifest data/followup_real_clips.csv
 python scripts/compare_persistence.py
 ```
+
+The evaluated variant is available through the program's normal entry point. Diagnostics expose the direction ratio, valid support, adaptive blend weight, and applied correction per frame.
+
+```sh
+python stabilize.py outputs/followup-clips/pan_hewlett.mp4 \
+  --mode adaptive-persistence \
+  --output outputs/persistence-pan.mp4 \
+  --comparison outputs/persistence-pan-comparison.mp4 \
+  --diagnostics outputs/persistence-pan.json
+```
+
+## Results
+
+The measured revision is `d40d3d4`. The [calibration and file hashes](direction-persistence/run.json) give the complete run record. The 0.65-second context per side had the lowest development mean at 0.81833 px. The 0.50-second context was close at 0.81857 px. The matched constant uses 0.09370 short-window weight. All eight prepared real-file hashes match the end-to-end study. All resulting retained areas meet their 90% floor.
+
+The table reports arithmetic means across the 15 held-out cases. Stationary shake uses the four cases with added oscillation. Clean transition error uses the 30 windows in the clean pan and return sequences. Leg errors are mean absolute errors in signed displacement along the intended axis, including clips with added shake. The source inputs and all methods use the same truth-defined window boundaries.
+
+| Method | Full-clip target RMS (px) | Stationary shake RMS (px) | Clean transition RMS (px) | Outbound / return displacement error (px) |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 2.303 | 2.878 | 0.000 | 1.341 / 3.214 |
+| Long fixed | 0.773 | 0.749 | 1.179 | 3.829 / 3.602 |
+| Constant 30/70 | 0.780 | 0.798 | 0.959 | 3.209 / 3.026 |
+| Adaptive | 0.970 | 1.105 | 0.705 | 2.472 / 3.185 |
+| Adaptive with longer context | 0.763 | 0.780 | 0.660 | 2.697 / 2.815 |
+| Matched constant | 0.762 | 0.748 | 1.110 | 3.635 / 3.422 |
+| Direction persistence | 0.781 | 0.773 | 0.765 | 3.146 / 2.980 |
+| Gaussian reference adaptation | 1.400 | 0.271 | 3.655 | 8.561 / 9.028 |
+
+Direction persistence reduced mean stationary shake by 30% compared with the original adaptive rule and increased its clean transition error from 0.705 to 0.765 px. The matched constant had lower full-clip error with higher clean transition distortion. Extending the observation span of the original adaptive rule alone achieved lower mean full-clip error and lower clean transition distortion than the persistence variant. The selected variant therefore offers a measured trade-off against its two controls. The mean scores do not support replacing the current baseline or recommending direction persistence as the default.
+
+The stronger Gaussian reference adaptation retained the least stationary shake, and its wider window flattened more of the deliberate transitions. These numbers describe the stated implementation choices and the shared motion fit. The analytic frequency table shows that 1.8 Hz is close to the 13-frame average's first zero at 24 fps. The oscillation gain is 0.026 for the long average and 0.610 for the short average at that setting. The held-out split uses different frequencies so the 1.8 Hz calibration example does not dominate its summary.
+
+In the eight recorded clips, all estimated background samples met the SIFT coverage threshold. Mean background acceleration was 0.2210 px/frame² before stabilization, 0.1746 with long fixed, 0.1808 with original adaptive, 0.1766 with longer-context adaptive, and 0.1758 with direction persistence. The courtyard remained a failure case. The before score was 0.0895 and direction persistence gave 0.1329 px/frame². This experiment tests temporal decisions on a shared global-motion estimate. It gives no evidence about which scene region caused the courtyard estimate to be unreliable.
+
+The detailed data contain [240 clip/method rows](direction-persistence/synthetic.csv), [960 window rows](direction-persistence/windows.csv), [64 real clip/method rows](direction-persistence/real.csv), and an [analytic frequency table](direction-persistence/frequency-response.csv).
