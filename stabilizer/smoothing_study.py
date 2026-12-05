@@ -4,6 +4,7 @@ import csv
 import numpy as np
 
 from generate_fixture import FPS, HEIGHT, WIDTH
+from scripts.study_io import safe_case_id
 from stabilizer.evaluation import project
 from stabilizer.render import constrain_corrections
 from stabilizer.trajectory import (
@@ -30,6 +31,8 @@ def load_cases(path):
         if len({case[field] for case in cases}) != len(cases):
             raise ValueError(f"Every {field} must be unique.")
     for case in cases:
+        if not safe_case_id(case["clip_id"]):
+            raise ValueError(f"Invalid clip ID {case['clip_id']!r}.")
         if case["motion"] not in MOTIONS or case["pattern"] not in PATTERNS:
             raise ValueError(f"Unknown motion or shake pattern in {case['clip_id']}.")
         frequency = float(case["frequency_hz"])

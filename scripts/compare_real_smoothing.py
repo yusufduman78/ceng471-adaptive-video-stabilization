@@ -1,10 +1,8 @@
 """Replay frozen smoothers and measure independent background motion on real clips."""
 import argparse
 import csv
-import hashlib
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 
@@ -13,7 +11,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.prepare_dataset import _raw_extension, load_manifest, validate_manifest, verify_clip
+from scripts.prepare_dataset import _raw_extension, load_manifest, validate_manifest, verified_real_inputs, verify_clip
+from scripts.study_io import sha256, source_revision, study_output
 from stabilize import scan_video, write_video
 from stabilizer.evaluation import MIN_TRACKS, background_motion, rms
 from stabilizer.render import constrain_corrections
@@ -82,10 +81,6 @@ def run_clip(row, regions, short_weight, output_dir, render):
     return results
 
 
-def sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=Path("data/followup_real_clips.csv"))
@@ -111,28 +106,31 @@ def main():
     short_weight = float(calibration["chosen_weight"])
     if not 0 <= short_weight <= 1:
         raise ValueError("The frozen short-window weight must be between zero and one.")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    cv2.setNumThreads(1)
-    run = dict(
-        revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        python=platform.python_version(), opencv=cv2.__version__,
-        calibration_revision=calibration["revision"], short_window_weight=short_weight,
-        minimum_retained_area=FLOOR, radii_seconds=RADII_SECONDS,
-        manifest_sha256=sha256(args.manifest), regions_sha256=sha256(args.regions),
-        calibration_sha256=sha256(args.calibration),
-        prepared_input_sha256={row["clip_id"]: sha256(Path(row["path"])) for row in rows},
-    )
-    (args.output_dir / "run.json").write_text(json.dumps(run, indent=2) + "\n")
-    results = []
-    for row in rows:
-        clip_id = row["clip_id"]
-        print(f"Replaying {clip_id}", flush=True)
-        results.extend(run_clip(row, regions[clip_id], short_weight, args.output_dir,
-                                render=clip_id in args.render))
-    with (args.output_dir / "measurements.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(results[0]), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(results)
+
+    revision = source_revision()
+    prepared_hashes = verified_real_inputs(rows)
+    with study_output(args.output_dir, [args.manifest, args.regions, args.calibration, args.raw_dir, *(row['path'] for row in rows)]) as output_dir:
+        cv2.setNumThreads(1)
+        run = dict(
+            revision=revision,
+            python=platform.python_version(), opencv=cv2.__version__,
+            calibration_revision=calibration["revision"], short_window_weight=short_weight,
+            minimum_retained_area=FLOOR, radii_seconds=RADII_SECONDS,
+            manifest_sha256=sha256(args.manifest), regions_sha256=sha256(args.regions),
+            calibration_sha256=sha256(args.calibration),
+            prepared_input_sha256=prepared_hashes,
+        )
+        (output_dir / "run.json").write_text(json.dumps(run, indent=2) + "\n")
+        results = []
+        for row in rows:
+            clip_id = row["clip_id"]
+            print(f"Replaying {clip_id}", flush=True)
+            results.extend(run_clip(row, regions[clip_id], short_weight, output_dir,
+                                    render=clip_id in args.render))
+        with (output_dir / "measurements.csv").open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(results[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(results)
 
 
 if __name__ == "__main__":

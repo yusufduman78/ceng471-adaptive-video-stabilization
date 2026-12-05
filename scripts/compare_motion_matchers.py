@@ -4,7 +4,6 @@ import csv
 import hashlib
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 from statistics import median
@@ -15,7 +14,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts.compare_geometric_models import CROP_FLOOR, read_video, render_examples
-from scripts.prepare_dataset import load_manifest, verify_clip
+from scripts.prepare_dataset import load_manifest, validate_manifest, verified_real_inputs, verify_clip
+from scripts.study_io import source_revision, study_output
 from stabilizer.evaluation import MIN_TRACKS as MIN_BACKGROUND_TRACKS
 from stabilizer.evaluation import background_motion, rms
 from stabilizer.geometric_study import grid_rms, prepare_corrections
@@ -117,48 +117,50 @@ def main():
     parser.add_argument("--render", action="append", default=[], metavar="REAL_CLIP_ID")
     args = parser.parse_args()
     real = load_manifest(args.manifest)
+    validate_manifest(real)
     regions = json.loads(args.regions.read_text())
     real_ids = [row["clip_id"] for row in real]
     if set(args.render) - set(real_ids):
         parser.error("--render must use an ID from the real manifest.")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    # The macOS GCD backend ignores positive thread counts.
-    cv2.setNumThreads(OPENCV_THREAD_REQUEST)
-    rows, stress_rows = [], []
-    for name in CASE_NAMES:
-        print(f"Measuring {name}", flush=True)
-        frames, intended, noisy, stress = matcher_case(name)
-        summary, stress_detail = compare(name, name, frames, FPS, truth=(intended, noisy, stress))
-        rows.extend(summary)
-        stress_rows.extend(stress_detail)
-    prepared_hashes = {}
-    for entry in real:
-        name = entry["clip_id"]
-        print(f"Measuring {name}", flush=True)
-        path = Path(entry["path"])
-        count, fps = int(entry["frame_count"]), float(entry["fps"])
-        verify_clip(path, int(entry["width"]), int(entry["height"]), fps, count)
-        prepared_hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-        summary, _ = compare(
-            name, entry["scenario"], read_video(path, count), fps, source=path, regions=regions[name],
-            preview=args.output_dir if name in args.render else None,
-        )
-        rows.extend(summary)
 
-    record = dict(
-        revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        python=platform.python_version(), opencv=cv2.__version__, platform=platform.platform(),
-        opencv_thread_request=OPENCV_THREAD_REQUEST, opencv_threads=cv2.getNumThreads(),
-        timing_repeats=TIMING_REPEATS, rng_seed=471,
-        crop_floor=CROP_FLOOR, smoothing_radius_seconds=0.25, similarity_reprojection_px=REPROJECTION_THRESHOLD,
-        similarity_min_inliers=MIN_TRACKS, orb_features=ORB_FEATURES, orb_ratio=ORB_RATIO,
-        real_manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
-        background_regions_sha256=hashlib.sha256(args.regions.read_bytes()).hexdigest(),
-        prepared_real_sha256=prepared_hashes, synthetic_cases=list(CASE_NAMES), real_cases=real_ids,
-    )
-    (args.output_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
-    write_rows(args.output_dir / "measurements.csv", rows)
-    write_rows(args.output_dir / "stress-pairs.csv", stress_rows)
+    revision = source_revision()
+    prepared_hashes = verified_real_inputs(real)
+    with study_output(args.output_dir, [args.manifest, args.regions, *(row['path'] for row in real)]) as output_dir:
+        # The macOS GCD backend ignores positive thread counts.
+        cv2.setNumThreads(OPENCV_THREAD_REQUEST)
+        rows, stress_rows = [], []
+        for name in CASE_NAMES:
+            print(f"Measuring {name}", flush=True)
+            frames, intended, noisy, stress = matcher_case(name)
+            summary, stress_detail = compare(name, name, frames, FPS, truth=(intended, noisy, stress))
+            rows.extend(summary)
+            stress_rows.extend(stress_detail)
+        for entry in real:
+            name = entry["clip_id"]
+            print(f"Measuring {name}", flush=True)
+            path = Path(entry["path"])
+            count, fps = int(entry["frame_count"]), float(entry["fps"])
+            verify_clip(path, int(entry["width"]), int(entry["height"]), fps, count)
+            summary, _ = compare(
+                name, entry["scenario"], read_video(path, count), fps, source=path, regions=regions[name],
+                preview=output_dir if name in args.render else None,
+            )
+            rows.extend(summary)
+
+        record = dict(
+            revision=revision,
+            python=platform.python_version(), opencv=cv2.__version__, platform=platform.platform(),
+            opencv_thread_request=OPENCV_THREAD_REQUEST, opencv_threads=cv2.getNumThreads(),
+            timing_repeats=TIMING_REPEATS, rng_seed=471,
+            crop_floor=CROP_FLOOR, smoothing_radius_seconds=0.25, similarity_reprojection_px=REPROJECTION_THRESHOLD,
+            similarity_min_inliers=MIN_TRACKS, orb_features=ORB_FEATURES, orb_ratio=ORB_RATIO,
+            real_manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
+            background_regions_sha256=hashlib.sha256(args.regions.read_bytes()).hexdigest(),
+            prepared_real_sha256=prepared_hashes, synthetic_cases=list(CASE_NAMES), real_cases=real_ids,
+        )
+        (output_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
+        write_rows(output_dir / "measurements.csv", rows)
+        write_rows(output_dir / "stress-pairs.csv", stress_rows)
 
 
 if __name__ == "__main__":

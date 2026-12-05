@@ -4,7 +4,6 @@ import csv
 import hashlib
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 
@@ -14,7 +13,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from generate_fixture import FPS, HEIGHT, WIDTH, render_trajectory
-from scripts.prepare_dataset import load_manifest, verify_clip
+from scripts.prepare_dataset import load_manifest, validate_manifest, verified_real_inputs, verify_clip
+from scripts.study_io import safe_case_id, source_revision, study_output
 from stabilize import write_video
 from stabilizer.evaluation import MIN_TRACKS, background_motion, rms
 from stabilizer.geometric_study import (
@@ -123,46 +123,49 @@ def main():
     with args.cases.open(newline="") as stream:
         synthetic = list(csv.DictReader(stream))
     real = load_manifest(args.manifest)
+    validate_manifest(real)
     regions = json.loads(args.regions.read_text())
     ids = [row["clip_id"] for row in synthetic + real]
-    if len(ids) != len(set(ids)) or set(args.render) - set(ids):
+    if not all(safe_case_id(name) for name in ids) or len(ids) != len(set(ids)) or set(args.render) - set(ids):
         parser.error("Expected unique case IDs and render IDs from the study.")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    cv2.setNumThreads(1)
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    record = dict(
-        revision=revision, python=platform.python_version(), opencv=cv2.__version__,
-        platform=platform.platform(), crop_floor=CROP_FLOOR, smoothing_radius_seconds=0.25,
-        cases_sha256=hashlib.sha256(args.cases.read_bytes()).hexdigest(),
-        real_manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
-        background_regions_sha256=hashlib.sha256(args.regions.read_bytes()).hexdigest(),
-        synthetic_cases=[row["clip_id"] for row in synthetic],
-        real_cases=[row["clip_id"] for row in real],
-    )
-    (args.output_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
-    results = []
-    for row in synthetic:
-        name = row["clip_id"]
-        print(f"Measuring {name}", flush=True)
-        truth = known_paths(row)
-        path = args.output_dir / f"{name}-input.mp4"
-        write_synthetic(path, render_trajectory(int(row["texture_seed"]), truth[1]))
-        frames = read_video(path, len(truth[0]))
-        results.extend(compare(name, row["operation"], path, frames, FPS, truth=truth,
-                               preview=args.output_dir if name in args.render else None))
-    for row in real:
-        name = row["clip_id"]
-        print(f"Measuring {name}", flush=True)
-        path = Path(row["path"])
-        verify_clip(path, int(row["width"]), int(row["height"]), float(row["fps"]), int(row["frame_count"]))
-        frames = read_video(path, int(row["frame_count"]))
-        results.extend(compare(name, row["scenario"], path, frames, float(row["fps"]),
-                               regions=regions[name],
-                               preview=args.output_dir if name in args.render else None))
-    with (args.output_dir / "measurements.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(results[0]), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(results)
+
+    revision = source_revision()
+    prepared_hashes = verified_real_inputs(real)
+    with study_output(args.output_dir, [args.cases, args.manifest, args.regions, *(row['path'] for row in real)]) as output_dir:
+        cv2.setNumThreads(1)
+        record = dict(
+            revision=revision, python=platform.python_version(), opencv=cv2.__version__,
+            platform=platform.platform(), crop_floor=CROP_FLOOR, smoothing_radius_seconds=0.25,
+            cases_sha256=hashlib.sha256(args.cases.read_bytes()).hexdigest(),
+            real_manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
+            background_regions_sha256=hashlib.sha256(args.regions.read_bytes()).hexdigest(),
+            synthetic_cases=[row["clip_id"] for row in synthetic],
+            real_cases=[row["clip_id"] for row in real], prepared_real_sha256=prepared_hashes,
+        )
+        (output_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
+        results = []
+        for row in synthetic:
+            name = row["clip_id"]
+            print(f"Measuring {name}", flush=True)
+            truth = known_paths(row)
+            path = output_dir / f"{name}-input.mp4"
+            write_synthetic(path, render_trajectory(int(row["texture_seed"]), truth[1]))
+            frames = read_video(path, len(truth[0]))
+            results.extend(compare(name, row["operation"], path, frames, FPS, truth=truth,
+                                   preview=output_dir if name in args.render else None))
+        for row in real:
+            name = row["clip_id"]
+            print(f"Measuring {name}", flush=True)
+            path = Path(row["path"])
+            verify_clip(path, int(row["width"]), int(row["height"]), float(row["fps"]), int(row["frame_count"]))
+            frames = read_video(path, int(row["frame_count"]))
+            results.extend(compare(name, row["scenario"], path, frames, float(row["fps"]),
+                                   regions=regions[name],
+                                   preview=output_dir if name in args.render else None))
+        with (output_dir / "measurements.csv").open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(results[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(results)
 
 
 if __name__ == "__main__":

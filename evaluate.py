@@ -15,6 +15,7 @@ import numpy as np
 from matplotlib.figure import Figure
 
 from scripts.prepare_dataset import load_manifest, validate_manifest, verify_clip
+from scripts.study_io import source_revision, study_output
 from stabilize import stabilize
 from stabilizer.evaluation import MIN_TRACKS, MODES, background_motion, rms, synthetic_errors
 
@@ -191,34 +192,37 @@ def main():
     if not clips or selected != {row["clip_id"] for row in clips}:
         parser.error("Choose clip IDs from the held-out split.")
     regions = read_json(args.regions)
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    metrics, transitions, runs = [], [], {}
-    for row in clips:
-        print(f"Evaluating {row['clip_id']}", flush=True)
-        try:
-            result, changes, metadata = evaluate_clip(row, args.output_dir, regions, args.repetitions)
-        except (KeyError, ValueError, OSError, cv2.error) as error:
-            parser.exit(1, f"{row['clip_id']}: {error}\n")
-        metrics.extend(result)
-        transitions.extend(changes)
-        runs[row["clip_id"]] = metadata
 
-    write_table(args.output_dir / "results.csv", metrics, list(metrics[0]))
-    write_table(args.output_dir / "transitions.csv", transitions,
-                ["clip_id", "event", "first_frame", "last_frame", "mode", "grid_rms_error_px"])
-    cpu = platform.processor()
-    if platform.system() == "Darwin":
-        cpu = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
-    metadata = dict(
-        git_revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        python=platform.python_version(), numpy=np.__version__, opencv=cv2.__version__,
-        platform=platform.platform(), processor=cpu, opencv_threads=cv2.getNumThreads(),
-        manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
-        regions_sha256=hashlib.sha256(args.regions.read_bytes()).hexdigest(),
-        settings=SETTINGS, timing_repetitions=args.repetitions,
-        included_all_held_out=len(clips) == len(held_out), runs=runs,
-    )
-    (args.output_dir / "run.json").write_text(json.dumps(metadata, indent=2, allow_nan=False) + "\n")
+    revision = source_revision()
+    with study_output(args.output_dir, [args.manifest, args.regions, *(row['path'] for row in clips),
+                                       *(row['truth_path'] for row in clips if row['truth_path'])]) as output_dir:
+        metrics, transitions, runs = [], [], {}
+        for row in clips:
+            print(f"Evaluating {row['clip_id']}", flush=True)
+            try:
+                result, changes, metadata = evaluate_clip(row, output_dir, regions, args.repetitions)
+            except (KeyError, ValueError, OSError, cv2.error) as error:
+                parser.exit(1, f"{row['clip_id']}: {error}\n")
+            metrics.extend(result)
+            transitions.extend(changes)
+            runs[row["clip_id"]] = metadata
+
+        write_table(output_dir / "results.csv", metrics, list(metrics[0]))
+        write_table(output_dir / "transitions.csv", transitions,
+                    ["clip_id", "event", "first_frame", "last_frame", "mode", "grid_rms_error_px"])
+        cpu = platform.processor()
+        if platform.system() == "Darwin":
+            cpu = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
+        metadata = dict(
+            git_revision=revision,
+            python=platform.python_version(), numpy=np.__version__, opencv=cv2.__version__,
+            platform=platform.platform(), processor=cpu, opencv_threads=cv2.getNumThreads(),
+            manifest_sha256=hashlib.sha256(args.manifest.read_bytes()).hexdigest(),
+            regions_sha256=hashlib.sha256(args.regions.read_bytes()).hexdigest(),
+            settings=SETTINGS, timing_repetitions=args.repetitions,
+            included_all_held_out=len(clips) == len(held_out), runs=runs,
+        )
+        (output_dir / "run.json").write_text(json.dumps(metadata, indent=2, allow_nan=False) + "\n")
 
 
 if __name__ == "__main__":

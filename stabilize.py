@@ -55,6 +55,13 @@ def stage_output(stack, target):
 
 
 def write_video(source, output, comparison, width, height, fps, corrections, crop):
+    source = Path(source)
+    for target in (output, comparison):
+        if target is None:
+            continue
+        target = Path(target)
+        if target.resolve() == source.resolve() or (target.exists() and source.exists() and target.samefile(source)):
+            raise ValueError("Use distinct paths for the source video and output.")
     with ExitStack() as resources:
         capture = cv2.VideoCapture(str(source))
         resources.callback(capture.release)

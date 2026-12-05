@@ -3,7 +3,6 @@ import argparse
 import csv
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 from statistics import median
@@ -19,9 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from evaluate import write_table
 from generate_fixture import FPS, HEIGHT, WIDTH, render_trajectory
 from scripts.compare_geometric_models import read_video, write_synthetic
-from scripts.compare_real_smoothing import sha256, validate_real_split
+from scripts.compare_real_smoothing import validate_real_split
 from scripts.plot_end_to_end import plot_crop_sensitivity
-from scripts.prepare_dataset import load_manifest, verify_clip
+from scripts.prepare_dataset import load_manifest, verified_real_inputs, verify_clip
+from scripts.study_io import sha256, source_revision, study_output
 from stabilize import write_video
 from stabilizer.end_to_end import (
     CONFIGURATIONS, PREVIEW_CASES, PRIMARY_FLOOR, SENSITIVITY_CASES, SENSITIVITY_FLOORS, TIMED_CASES,
@@ -189,10 +189,9 @@ def time_real_clip(entry, temp_dir, weight):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=("dev", "held_out"), default="held_out")
-    parser.add_argument("--output-dir", type=Path, default=Path("outputs/end-to-end"))
+    parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--render", action="store_true", help="Render the four preselected held-out examples.")
     args = parser.parse_args()
-    args.output_dir.mkdir(parents=True, exist_ok=True)
     cv2.setNumThreads(0)
     calibration = json.loads(CALIBRATION.read_text())
     weight = calibration["chosen_weight"]
@@ -207,51 +206,58 @@ def main():
                     windows = [("full", 0, len(intended) - 1),
                                ("pan_start", 24 - radius, 24 + radius), ("pan_stop", 96 - radius, 96 + radius)]
                     cases.append((case, "shear", (intended, noisy, windows)))
-    rows, events, timings, synthetic_hashes, real_hashes = [], [], [], {}, {}
+    revision = source_revision()
+    real, regions, real_hashes = [], {}, {}
     real_hashes_match = None
-    for case, family, truth in cases:
-        name = case["clip_id"]
-        print(f"Evaluating {name}", flush=True)
-        summary, transitions, hashes = synthetic_case(
-            case, family, args.split, truth, args.output_dir / name, weight,
-            preview=args.render and name in PREVIEW_CASES,
-        )
-        rows.extend(summary)
-        events.extend(transitions)
-        synthetic_hashes[name] = hashes
+    inputs = [SMOOTHING_CASES, GEOMETRIC_CASES, REAL_MANIFEST, REAL_REGIONS, CALIBRATION]
     if args.split == "held_out":
         real = load_manifest(REAL_MANIFEST)
         regions = json.loads(REAL_REGIONS.read_text())
         validate_real_split(real, load_manifest(Path("data/clips.csv")), regions)
+        real_hashes = verified_real_inputs(real)
         expected_hashes = json.loads(Path("docs/matcher-study/run.json").read_text())["prepared_real_sha256"]
-        real_hashes = {entry["clip_id"]: sha256(Path(entry["path"])) for entry in real}
         real_hashes_match = real_hashes == expected_hashes
-        for entry in real:
-            name = entry["clip_id"]
+        inputs.extend(entry["path"] for entry in real)
+    default = "outputs/end-to-end-dev" if args.split == "dev" else "outputs/end-to-end"
+    with study_output(args.output_dir or Path(default), inputs) as output_dir:
+        rows, events, timings, synthetic_hashes = [], [], [], {}
+        for case, family, truth in cases:
+            name = case["clip_id"]
             print(f"Evaluating {name}", flush=True)
-            rows.extend(real_case(entry, regions[name], args.output_dir / name, weight,
-                                  preview=args.render and name in PREVIEW_CASES))
-        for entry in real:
-            if entry["clip_id"] in TIMED_CASES:
-                print(f"Timing {entry['clip_id']}", flush=True)
-                timings.extend(time_real_clip(entry, args.output_dir, weight))
-        write_table(args.output_dir / "timings.csv", timings, list(timings[0]))
-        plot_crop_sensitivity(args.output_dir / "crop-sensitivity.png", rows)
-    write_table(args.output_dir / "measurements.csv", rows, list(rows[0]))
-    write_table(args.output_dir / "transitions.csv", events, list(events[0]))
-    record = dict(
-        revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(), split=args.split,
-        python=platform.python_version(), opencv=cv2.__version__, numpy=np.__version__, platform=platform.platform(),
-        opencv_threads=cv2.getNumThreads(), timing_repeats=TIMING_REPEATS, timed_cases=TIMED_CASES,
-        configurations=CONFIGURATIONS, crop_floor=PRIMARY_FLOOR, sensitivity_floors=SENSITIVITY_FLOORS,
-        sensitivity_cases=SENSITIVITY_CASES, short_weight=weight, radii_seconds=RADII_SECONDS,
-        calibration_revision=calibration["revision"],
-        definition_sha256={str(path): sha256(path) for path in
-                           (SMOOTHING_CASES, GEOMETRIC_CASES, REAL_MANIFEST, REAL_REGIONS, CALIBRATION)},
-        prepared_real_sha256=real_hashes, prepared_real_hashes_match_issue_13=real_hashes_match,
-        generated_synthetic_sha256=synthetic_hashes,
-    )
-    (args.output_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
+            summary, transitions, hashes = synthetic_case(
+                case, family, args.split, truth, output_dir / name, weight,
+                preview=args.render and name in PREVIEW_CASES,
+            )
+            rows.extend(summary)
+            events.extend(transitions)
+            synthetic_hashes[name] = hashes
+        if args.split == "held_out":
+            for entry in real:
+                name = entry["clip_id"]
+                print(f"Evaluating {name}", flush=True)
+                rows.extend(real_case(entry, regions[name], output_dir / name, weight,
+                                      preview=args.render and name in PREVIEW_CASES))
+            for entry in real:
+                if entry["clip_id"] in TIMED_CASES:
+                    print(f"Timing {entry['clip_id']}", flush=True)
+                    timings.extend(time_real_clip(entry, output_dir, weight))
+            write_table(output_dir / "timings.csv", timings, list(timings[0]))
+            plot_crop_sensitivity(output_dir / "crop-sensitivity.png", rows)
+        write_table(output_dir / "measurements.csv", rows, list(rows[0]))
+        write_table(output_dir / "transitions.csv", events, list(events[0]))
+        record = dict(
+            revision=revision, split=args.split,
+            python=platform.python_version(), opencv=cv2.__version__, numpy=np.__version__, platform=platform.platform(),
+            opencv_threads=cv2.getNumThreads(), timing_repeats=TIMING_REPEATS, timed_cases=TIMED_CASES,
+            configurations=CONFIGURATIONS, crop_floor=PRIMARY_FLOOR, sensitivity_floors=SENSITIVITY_FLOORS,
+            sensitivity_cases=SENSITIVITY_CASES, short_weight=weight, radii_seconds=RADII_SECONDS,
+            calibration_revision=calibration["revision"],
+            definition_sha256={str(path): sha256(path) for path in
+                               (SMOOTHING_CASES, GEOMETRIC_CASES, REAL_MANIFEST, REAL_REGIONS, CALIBRATION)},
+            prepared_real_sha256=real_hashes, prepared_real_hashes_match_issue_13=real_hashes_match,
+            generated_synthetic_sha256=synthetic_hashes,
+        )
+        (output_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,6 @@ import argparse
 import csv
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 
@@ -14,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from evaluate import write_table
 from scripts.compare_geometric_models import read_video
-from scripts.compare_real_smoothing import sha256
-from scripts.prepare_dataset import load_manifest, verify_clip
+from scripts.prepare_dataset import load_manifest, validate_manifest, verified_real_inputs, verify_clip
+from scripts.study_io import sha256, source_revision, study_output
 from stabilizer.adaptive_gaussian_reference import smooth_gaussian_reference
 from stabilizer.end_to_end import fit_path, shared_crop
 from stabilizer.evaluation import MIN_TRACKS, background_motion, rms
@@ -200,31 +199,35 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/direction-persistence"))
     args = parser.parse_args()
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    cv2.setNumThreads(0)
+
+    revision = source_revision()
     entries = load_manifest(REAL_MANIFEST)
-    regions = json.loads(REGIONS.read_text())
-    sources = {row["clip_id"]: read_video(Path(row["path"]), 1)[0] for row in entries
-               if any(row["clip_id"] in group for group in TEXTURES.values())}
-    print("Calibrating on development paths", flush=True)
-    development = list(prepare("dev", sources))
-    selected, trials = calibrate(development)
-    metadata = dict(
-        revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        platform=platform.platform(), python=platform.python_version(), opencv=cv2.__version__,
-        crop_floor=FLOOR, textures=TEXTURES, calibration=trials, selected=selected,
-        real_manifest_sha256=sha256(REAL_MANIFEST), regions_sha256=sha256(REGIONS),
-        prepared_real_sha256={row["clip_id"]: sha256(Path(row["path"])) for row in entries},
-    )
-    (args.output_dir / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    context, weight = selected["context_seconds"], selected["mean_short_weight"]
-    print(f"Frozen context per side {context:.2f} seconds, matched short weight {weight:.4f}", flush=True)
-    held_out = list(prepare("held_out", sources))
-    synthetic, windows = evaluate_synthetic(development + held_out, context, weight, sources, args.output_dir)
-    for filename, table in (("synthetic", synthetic), ("windows", windows), ("frequency-response", frequency_response())):
-        write_table(args.output_dir / f"{filename}.csv", table, list(table[0]))
-    real = real_measurements(entries, regions, context, weight)
-    write_table(args.output_dir / "real.csv", real, list(real[0]))
+    validate_manifest(entries)
+    prepared_hashes = verified_real_inputs(entries)
+    with study_output(args.output_dir, [REAL_MANIFEST, REGIONS, *(row['path'] for row in entries)]) as output_dir:
+        cv2.setNumThreads(0)
+        regions = json.loads(REGIONS.read_text())
+        sources = {row["clip_id"]: read_video(Path(row["path"]), 1)[0] for row in entries
+                   if any(row["clip_id"] in group for group in TEXTURES.values())}
+        print("Calibrating on development paths", flush=True)
+        development = list(prepare("dev", sources))
+        selected, trials = calibrate(development)
+        metadata = dict(
+            revision=revision,
+            platform=platform.platform(), python=platform.python_version(), opencv=cv2.__version__,
+            crop_floor=FLOOR, textures=TEXTURES, calibration=trials, selected=selected,
+            real_manifest_sha256=sha256(REAL_MANIFEST), regions_sha256=sha256(REGIONS),
+            prepared_real_sha256=prepared_hashes,
+        )
+        (output_dir / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
+        context, weight = selected["context_seconds"], selected["mean_short_weight"]
+        print(f"Frozen context per side {context:.2f} seconds, matched short weight {weight:.4f}", flush=True)
+        held_out = list(prepare("held_out", sources))
+        synthetic, windows = evaluate_synthetic(development + held_out, context, weight, sources, output_dir)
+        for filename, table in (("synthetic", synthetic), ("windows", windows), ("frequency-response", frequency_response())):
+            write_table(output_dir / f"{filename}.csv", table, list(table[0]))
+        real = real_measurements(entries, regions, context, weight)
+        write_table(output_dir / "real.csv", real, list(real[0]))
 
 
 if __name__ == "__main__":

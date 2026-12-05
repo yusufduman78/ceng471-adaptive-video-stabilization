@@ -20,6 +20,8 @@ The submission package includes the two prepared demo inputs under `source/outpu
 python scripts/prepare_dataset.py --manifest data/followup_real_clips.csv
 ```
 
+Benchmark commands read the source commit from Git or from `SOURCE_REVISION.txt` inside the exported source. For an offline check of the evaluation runner, use `python scripts/compare_end_to_end.py --split dev`. The default output is `outputs/end-to-end-dev`. A successful rerun publishes the new results together and preserves the previous result in a sibling directory.
+
 ## Run in class
 
 ```sh

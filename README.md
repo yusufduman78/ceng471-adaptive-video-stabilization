@@ -66,6 +66,18 @@ The [direction-persistence study](docs/direction-persistence-study.md) tests the
 
 The [course demo](docs/course-demo.md) includes installation and a live walkthrough of tracking, trajectory smoothing, and the stabilized output.
 
+## What the comparisons selected
+
+| Stage | Alternatives evaluated |
+| --- | --- |
+| Point correspondence | Shi–Tomasi with pyramidal Lucas–Kanade and ORB with Hamming matching. Both feed the same robust similarity fit. |
+| Geometry | Translation only, similarity, and full affine. All use the same LK correspondences. |
+| Smoothing | Nine configurations across the studies. These include two fixed radii, three constant blends, the original adaptive rule, its longer-context control, direction persistence, and a published Gaussian adaptation. |
+
+Five stabilization pipelines were compared end to end under a common 90% retained-area floor, with the uncorrected input as a reference. Pyramidal LK gave lower background jitter than ORB on seven of eight recorded clips and used less motion-estimation time. Similarity performed close to affine on the regular known-motion cases and preserves uniform scale. Affine gave a large improvement on the two designed shear probes.
+
+The application defaults to LK, similarity, and the long fixed window. It measured 0.1746 px/frame² mean background jitter on the real split. The development-calibrated 30/70 blend measured 0.1748 px/frame² and lowered mean target error to 0.367 px on the regular synthetic clips. The experimental direction-persistence rule scales the short-window weight by net displacement over distance traveled. It improved stationary-shake rejection over the original adaptive rule and preserved clean transitions better than a constant control matched to its average short-window weight. The longer-context original rule produced lower full-clip and clean-transition errors on that split. [End-to-end results](docs/end-to-end-study.md) · [Direction persistence and controls](docs/direction-persistence-study.md)
+
 ## Course submission
 
 **Deadline:** December 17, 2026.

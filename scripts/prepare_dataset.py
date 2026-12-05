@@ -10,6 +10,7 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import cv2
 
@@ -18,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from generate_fixture import SCENARIOS, write_fixture
+from scripts.study_io import safe_case_id, sha256
 
 
 REQUIRED_COLUMNS = (
@@ -40,6 +42,42 @@ REQUIRED_COLUMNS = (
 )
 VALID_SPLITS = {"dev", "held_out"}
 USER_AGENT = "CENG471VideoStabilization/1.0 (Academic Coursework)"
+FROZEN_REAL_MANIFEST = REPO_ROOT / "data/followup_real_clips.csv"
+FROZEN_REAL_RUN = REPO_ROOT / "docs/real-smoothing/run.json"
+PREPARATION_KEYS = ("source_url", "source_sha256", "width", "height", "fps", "frame_start", "frame_count")
+
+
+def preparation_identity(row):
+    return {key: row[key] for key in PREPARATION_KEYS}
+
+
+def verify_prepared_source(row):
+    """Verify prepared bytes against the recorded source and trim when supplied."""
+    path = Path(row["path"])
+    digest = sha256(path)
+    if not row.get("source_sha256"):
+        return digest
+    identity = preparation_identity(row)
+    proof = path.with_suffix(".source.json")
+    if proof.is_file() and json.loads(proof.read_text()) == {"preparation": identity, "sha256": digest}:
+        return digest
+    record = json.loads(FROZEN_REAL_RUN.read_text())
+    expected = record["prepared_input_sha256"].get(row["clip_id"])
+    if expected == digest and sha256(FROZEN_REAL_MANIFEST) == record["manifest_sha256"]:
+        for frozen in load_manifest(FROZEN_REAL_MANIFEST):
+            if row["clip_id"] == frozen["clip_id"] and identity == preparation_identity(frozen):
+                return digest
+    raise ValueError(f"{path} does not match its recorded source and trim. Regenerate it with prepare_dataset.py --force.")
+
+
+def verified_real_inputs(rows):
+    prepared = {}
+    for row in rows:
+        clip = row["clip_id"]
+        if int(row["frame_count"]) < 3:
+            raise ValueError(f"{clip} needs at least three decoded frames for background measurements.")
+        prepared[clip] = verify_prepared_source(row)
+    return prepared
 
 
 def load_manifest(manifest_path):
@@ -63,8 +101,8 @@ def validate_manifest(rows):
 
     for row in rows:
         clip_id = row["clip_id"]
-        if not clip_id or clip_id in seen_ids:
-            raise ValueError(f"Duplicate or empty clip_id: {clip_id!r}.")
+        if not safe_case_id(clip_id) or clip_id in seen_ids:
+            raise ValueError(f"Duplicate or invalid clip_id: {clip_id!r}.")
         seen_ids.add(clip_id)
 
         path = row["path"]
@@ -197,40 +235,37 @@ def prepare_row(row, raw_dir, force=False):
             )
     else:
         raw_path = raw_dir / f"{row['clip_id']}{_raw_extension(row['source_url'])}"
+        if raw_path.resolve() == output.resolve():
+            raise ValueError("Use distinct paths for the raw download and prepared output.")
         _download_source(row["source_url"], raw_path)
+        expected = row.get("source_sha256")
+        if expected and sha256(raw_path) != expected:
+            raise ValueError(f"{raw_path} does not match the source hash in the manifest.")
         if force or not output.is_file():
             output.parent.mkdir(parents=True, exist_ok=True)
-            temporary = output.with_suffix(".tmp.mp4")
-            vf = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},fps={fps:g}"
-            command = [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-y",
-                "-ss",
-                f"{frame_start / fps:.6f}",
-                "-i",
-                str(raw_path),
-                "-map",
-                "0:v:0",
-                "-vf",
-                vf,
-                "-frames:v",
-                str(frame_count),
-                "-an",
-                "-c:v",
-                "libx264",
-                "-pix_fmt",
-                "yuv420p",
-                "-preset",
-                "fast",
-                str(temporary),
-            ]
-            result = subprocess.run(command, capture_output=True, text=True)
-            if result.returncode != 0:
-                temporary.unlink(missing_ok=True)
-                raise RuntimeError(f"ffmpeg failed for {row['clip_id']}: {result.stderr.strip()}")
-            temporary.replace(output)
+            with TemporaryDirectory(dir=output.parent) as directory:
+                temporary = Path(directory) / "prepared.mp4"
+                vf = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                      f"crop={width}:{height},fps={fps:g}")
+                command = [
+                    "ffmpeg", "-v", "error", "-y", "-ss", f"{frame_start / fps:.6f}",
+                    "-i", str(raw_path), "-map", "0:v:0", "-vf", vf,
+                    "-frames:v", str(frame_count), "-an", "-c:v", "libx264",
+                    "-pix_fmt", "yuv420p", "-preset", "fast", str(temporary),
+                ]
+                result = subprocess.run(command, capture_output=True, text=True)
+                if result.returncode != 0:
+                    raise RuntimeError(f"ffmpeg failed for {row['clip_id']}: {result.stderr.strip()}")
+                verify_clip(temporary, width, height, fps, frame_count)
+                if expected:
+                    proof = temporary.with_suffix(".source.json")
+                    proof.write_text(json.dumps({"preparation": preparation_identity(row), "sha256": sha256(temporary)},
+                                                indent=2) + "\n")
+                temporary.replace(output)
+                if expected:
+                    proof.replace(output.with_suffix(".source.json"))
+        if expected:
+            verify_prepared_source(row)
 
     verify_clip(output, width, height, fps, frame_count)
     return {"clip_id": row["clip_id"], "split": row["split"], "scenario": row["scenario"], "path": str(output)}

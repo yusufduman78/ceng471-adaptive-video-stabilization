@@ -4,7 +4,6 @@ import csv
 import hashlib
 import json
 import platform
-import subprocess
 import sys
 from pathlib import Path
 
@@ -14,6 +13,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from generate_fixture import FPS, HEIGHT, WIDTH, render_trajectory
+from scripts.study_io import source_revision, study_output
 from stabilize import scan_video
 from stabilizer.smoothing_study import (
     CROP_FLOORS, METHODS, RADII, apply_correction, error_signals, fixed_paths, load_cases,
@@ -90,34 +90,36 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/smoothing-study"))
     args = parser.parse_args()
     cases = load_cases(args.cases)
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    cv2.setNumThreads(1)
-    calibration = []
-    for case in (case for case in cases if case["split"] == "dev"):
-        truth, noisy, _ = motion_paths(case)
-        estimates = write_pair(args.output_dir / case["clip_id"], case, truth, noisy)
-        estimated, _ = estimates["noisy"]
-        calibration.append((truth, noisy, estimated, *fixed_paths(estimated)))
-    weight, scores = calibrate(calibration)
-    # Persist the chosen weight and its source before opening held-out footage.
-    settings = dict(
-        revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-        cases_sha256=hashlib.sha256(args.cases.read_bytes()).hexdigest(),
-        python=platform.python_version(), opencv=cv2.__version__, numpy=np.__version__,
-        fps=FPS, radii_frames=RADII, crop_floors=CROP_FLOORS, chosen_weight=weight,
-        calibration=scores, development=[case["clip_id"] for case in cases if case["split"] == "dev"],
-        holdout=[case["clip_id"] for case in cases if case["split"] == "held_out"],
-    )
-    (args.output_dir / "run.json").write_text(json.dumps(settings, indent=2) + "\n")
-    print(f"Development-selected short-window weight: {weight:.2f}", flush=True)
-    rows = []
-    for case in (case for case in cases if case["split"] == "held_out"):
-        print(f"Replaying {case['clip_id']}", flush=True)
-        rows.extend(evaluate_case(case, args.output_dir / case["clip_id"], weight))
-    with (args.output_dir / "measurements.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+
+    revision = source_revision()
+    with study_output(args.output_dir, (args.cases,)) as output_dir:
+        cv2.setNumThreads(1)
+        calibration = []
+        for case in (case for case in cases if case["split"] == "dev"):
+            truth, noisy, _ = motion_paths(case)
+            estimates = write_pair(output_dir / case["clip_id"], case, truth, noisy)
+            estimated, _ = estimates["noisy"]
+            calibration.append((truth, noisy, estimated, *fixed_paths(estimated)))
+        weight, scores = calibrate(calibration)
+        # Persist the chosen weight and its source before opening held-out footage.
+        settings = dict(
+            revision=revision,
+            cases_sha256=hashlib.sha256(args.cases.read_bytes()).hexdigest(),
+            python=platform.python_version(), opencv=cv2.__version__, numpy=np.__version__,
+            fps=FPS, radii_frames=RADII, crop_floors=CROP_FLOORS, chosen_weight=weight,
+            calibration=scores, development=[case["clip_id"] for case in cases if case["split"] == "dev"],
+            holdout=[case["clip_id"] for case in cases if case["split"] == "held_out"],
+        )
+        (output_dir / "run.json").write_text(json.dumps(settings, indent=2) + "\n")
+        print(f"Development-selected short-window weight: {weight:.2f}", flush=True)
+        rows = []
+        for case in (case for case in cases if case["split"] == "held_out"):
+            print(f"Replaying {case['clip_id']}", flush=True)
+            rows.extend(evaluate_case(case, output_dir / case["clip_id"], weight))
+        with (output_dir / "measurements.csv").open("w", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
 
 
 if __name__ == "__main__":
