@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real clips · smoother comparison</title>
+<style>
+  :root {
+    --bg: #111317; --panel: #1a1d23; --line: #2a2e36; --text: #e8e9ec; --muted: #9aa0ab;
+    --accent: #6cb4ff; --good: #5fd38d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, "Segoe UI", sans-serif; }
+  header { padding: 14px 20px 10px; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .credit { color: var(--muted); font-size: 12px; }
+  .credit a { color: var(--muted); }
+  nav { padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); }
+  nav button, .controls button, .controls select, .mode button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 5px 10px; font: inherit; cursor: pointer;
+  }
+  nav button.active, .mode button.active { border-color: var(--accent); color: var(--accent); }
+  nav .scenario { color: var(--muted); font-size: 11px; display: block; }
+  .controls { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
+  .controls input[type=range] { flex: 1; min-width: 200px; accent-color: var(--accent); }
+  .time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 120px; }
+  .mode { display: flex; gap: 4px; }
+  .pick { display: none; gap: 6px; align-items: center; color: var(--muted); }
+  body.compare .pick { display: flex; }
+  main { padding: 16px 20px 30px; display: grid; gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.compare main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  figure.best { border-color: var(--good); }
+  video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
+  figcaption { padding: 8px 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+  figcaption b { font-weight: 600; margin-right: auto; }
+  .metric { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .metric strong { color: var(--text); font-weight: 500; }
+  .best .tag { color: var(--good); font-size: 12px; }
+  footer { padding: 0 20px 30px; color: var(--muted); font-size: 12px; max-width: 980px; }
+  kbd { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Real clips</h1>
+  <span class="credit" id="credit"></span>
+</header>
+<nav id="clips"></nav>
+<div class="controls">
+  <button id="play">▶ Play</button>
+  <button id="back" title="Previous frame (←)">◀ frame</button>
+  <button id="next" title="Next frame (→)">frame ▶</button>
+  <select id="speed">
+    <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+  </select>
+  <input type="range" id="scrub" min="0" max="1000" value="0">
+  <span class="time" id="time">0.00 s</span>
+  <div class="mode">
+    <button id="grid" class="active">All methods</button>
+    <button id="pair">Two side by side</button>
+  </div>
+  <div class="pick"><select id="left"></select> vs <select id="right"></select></div>
+</div>
+<main id="tiles"></main>
+<footer>
+  Every output uses the settings frozen on synthetic development clips, with a 90% minimum crop. Nothing was tuned on these clips.
+  <strong>Background jitter</strong>: the RMS acceleration of independent background tracks after correction, in px/frame². Lower is steadier. It is unreliable when tracking coverage is low.
+  <strong>Kept area</strong>: the share of the frame left after cropping.
+  <strong>Shrunk frames</strong>: frames where the correction had to be reduced to fit the crop, so some shake comes back there.
+  The green frame marks the lowest jitter for this clip.
+  Keys: <kbd>space</kbd> play/pause, <kbd>←</kbd> <kbd>→</kbd> step one frame.
+</footer>
+<script>
+const DATA = /*DATA*/null;
+const state = { clip: 0, mode: "grid", left: "original", right: "kalman_l1" };
+const $ = (id) => document.getElementById(id);
+let videos = [];
+
+function clip() { return DATA.clips[state.clip]; }
+
+function buildNav() {
+  $("clips").innerHTML = "";
+  DATA.clips.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.innerHTML = `${c.id.replace(/_/g, " ")}<span class="scenario">${c.scenario.replace(/_/g, " ")}</span>`;
+    b.onclick = () => { state.clip = i; render(); };
+    if (i === state.clip) b.classList.add("active");
+    $("clips").appendChild(b);
+  });
+}
+
+function buildPickers() {
+  for (const id of ["left", "right"]) {
+    $(id).innerHTML = clip().methods.map(m => `<option value="${m.key}">${m.label}</option>`).join("");
+    $(id).value = state[id];
+    $(id).onchange = (e) => { state[id] = e.target.value; render(); };
+  }
+}
+
+function render() {
+  const c = clip();
+  const time = videos.length ? videos[0].currentTime : 0;
+  pause();
+  $("title").textContent = c.id.replace(/_/g, " ");
+  $("credit").innerHTML = `${c.source} · ${c.license} · <a href="${c.url}" target="_blank" rel="noopener">source</a> · background tracking coverage ${(100 * c.methods[0].coverage).toFixed(0)}%${c.methods[0].coverage < 0.8 ? " (jitter unreliable)" : ""}`;
+  document.body.classList.toggle("compare", state.mode === "pair");
+  $("grid").classList.toggle("active", state.mode === "grid");
+  $("pair").classList.toggle("active", state.mode === "pair");
+  buildNav();
+  buildPickers();
+  const shown = state.mode === "grid" ? c.methods : [state.left, state.right].map(k => c.methods.find(m => m.key === k));
+  const best = Math.min(...c.methods.filter(m => m.key !== "original").map(m => m.jitter));
+  $("tiles").innerHTML = shown.map(m => `
+    <figure class="${m.key !== "original" && m.jitter === best ? "best" : ""}">
+      <video src="${m.video}" muted playsinline preload="auto" loop></video>
+      <figcaption>
+        <b>${m.label}</b>${m.key !== "original" && m.jitter === best ? '<span class="tag">lowest jitter</span>' : ""}
+        <span class="metric">jitter <strong>${m.jitter.toFixed(3)}</strong></span>
+        <span class="metric">kept area <strong>${(100 * m.retained_area).toFixed(1)}%</strong></span>
+        <span class="metric">shrunk frames <strong>${m.attenuated}</strong></span>
+      </figcaption>
+    </figure>`).join("");
+  videos = [...document.querySelectorAll("video")];
+  videos.forEach(v => v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(time, v.duration || 0); }, { once: true }));
+}
+
+function master() { return videos[0]; }
+function playing() { return master() && !master().paused; }
+function play() { videos.forEach(v => { v.playbackRate = +$("speed").value; v.play(); }); $("play").textContent = "❚❚ Pause"; }
+function pause() { videos.forEach(v => v.pause()); $("play").textContent = "▶ Play"; }
+function seek(t) { videos.forEach(v => { v.currentTime = Math.max(0, Math.min(t, (v.duration || t) - 0.001)); }); }
+function step(direction) {
+  pause();
+  const fps = clip().fps;
+  const frame = Math.round(master().currentTime * fps) + direction;
+  seek(frame / fps + 0.001);
+}
+
+function tick() {
+  const m = master();
+  if (m && m.duration) {
+    if (playing()) {
+      videos.slice(1).forEach(v => { if (Math.abs(v.currentTime - m.currentTime) > 0.06) v.currentTime = m.currentTime; });
+    }
+    $("scrub").value = Math.round(1000 * m.currentTime / m.duration);
+    $("time").textContent = `${m.currentTime.toFixed(2)} s · frame ${Math.round(m.currentTime * clip().fps)}`;
+  }
+  requestAnimationFrame(tick);
+}
+
+$("play").onclick = () => (playing() ? pause() : play());
+$("back").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("speed").onchange = () => videos.forEach(v => { v.playbackRate = +$("speed").value; });
+$("scrub").oninput = (e) => { pause(); seek(master().duration * e.target.value / 1000); };
+$("grid").onclick = () => { state.mode = "grid"; render(); };
+$("pair").onclick = () => { state.mode = "pair"; render(); };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "SELECT") return;
+  if (e.code === "Space") { e.preventDefault(); playing() ? pause() : play(); }
+  if (e.code === "ArrowLeft") step(-1);
+  if (e.code === "ArrowRight") step(1);
+});
+render();
+tick();
+</script>
+</body>
+</html>
