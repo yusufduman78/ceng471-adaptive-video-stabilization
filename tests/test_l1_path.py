@@ -66,3 +66,50 @@ def test_smooth_l1_keeps_a_still_camera_still():
     parameters[:, 0] = 6.0
     still = similarity_matrices(parameters)
     np.testing.assert_allclose(smooth_l1(still, SIZE, rotation_share=0.25), still, atol=1e-6)
+
+
+# ---------------------------------------------------------------------------
+# Corner-constrained L1 and the Kalman -> L1 hybrid
+# ---------------------------------------------------------------------------
+from stabilizer.l1_path import corner_jacobians, smooth_kalman_l1, smooth_l1_corners  # noqa: E402
+from stabilizer.render import constrain_corrections  # noqa: E402
+from stabilizer.trajectory import correction_matrices  # noqa: E402
+
+
+def shaky_still_path(amplitude=6.0, angle=0.0):
+    frames = np.arange(60)
+    parameters = np.zeros((60, 4))
+    parameters[:, 0] = amplitude * np.sin(2 * np.pi * frames / 5.3)
+    parameters[:, 1] = 0.6 * amplitude * np.cos(2 * np.pi * frames / 4.1)
+    parameters[:, 2] = angle * np.sin(2 * np.pi * frames / 6.7)
+    return similarity_matrices(parameters)
+
+
+def test_corner_jacobian_matches_a_pure_shift():
+    corners, jacobian = corner_jacobians(np.repeat(np.eye(3)[None], 3, axis=0), SIZE)
+    # Moving the new path right by 1 px reads every corner 1 px further left in the source.
+    np.testing.assert_allclose(jacobian[0, :4, 0], -1.0, atol=1e-6)
+    np.testing.assert_allclose(jacobian[0, 4:, 0], 0.0, atol=1e-6)
+
+
+@pytest.mark.parametrize("angle", [0.0, 0.02])
+def test_corner_rule_means_the_renderer_never_has_to_shrink_a_correction(angle):
+    path = shaky_still_path(7.0, angle)
+    smoothed = smooth_l1_corners(path, SIZE)
+    _, _, strengths = constrain_corrections(correction_matrices(path, smoothed), *SIZE, 0.90)
+    assert np.all(strengths == 1.0)
+
+
+def test_corner_l1_uses_the_whole_margin_for_a_shift_only_shake():
+    # A 7 px shake does not fit the old split margin (75% of 8 px) but fits the corner rule.
+    path = shaky_still_path(7.0)
+    new = center_parameters(smooth_l1_corners(path, SIZE), SIZE)
+    assert np.ptp(new[:, 0]) < 0.5
+
+
+def test_hybrid_keeps_a_still_camera_still_and_follows_a_pan():
+    parameters = np.zeros((80, 4))
+    parameters[:, 0] = 0.4 * np.arange(80)
+    pan = similarity_matrices(parameters)
+    np.testing.assert_allclose(center_parameters(smooth_kalman_l1(pan, SIZE, 24), SIZE),
+                               center_parameters(pan, SIZE), atol=0.05)

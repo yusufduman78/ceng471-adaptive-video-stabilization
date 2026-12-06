@@ -166,3 +166,118 @@ def smooth_l1(path, frame_size, minimum_area=0.90, rotation_share=L1_ROTATION_SH
         for column in range(parameters.shape[1])
     ])
     return from_center_parameters(smoothed, frame_size)
+
+
+# ---------------------------------------------------------------------------
+# Joint L1 with the paper's crop-corner (inclusion) rule, and the Kalman -> L1 hybrid
+# ---------------------------------------------------------------------------
+# Frozen after development-only calibration on 19 cases
+# (scripts/calibrate_hybrid.py, docs/hybrid/calibration.json).
+L1_CORNER_PROXIMITY = 5.0
+HYBRID_PROCESS_NOISE = 250.0
+HYBRID_PROXIMITY = 3.0
+CORNER_SAFETY_PX = 0.25
+
+
+def _pixel_parameters(path, frame_size):
+    """Center parameters with angle and log scale converted to pixels moved at the
+    half diagonal, so all four parameters share one unit in the joint cost."""
+    radius = np.hypot(*frame_size) / 2
+    parameters = center_parameters(path, frame_size)
+    parameters[:, 2:] *= radius
+    return parameters, radius
+
+
+def corner_jacobians(path, frame_size, minimum_area=0.90, step=1e-3):
+    """Crop corners and how they move in the source frame when the new path changes.
+
+    The renderer keeps a fixed centered crop. Each crop corner c is read from the
+    source frame at P S^-1 c, where P is the original path and S the new one. At
+    S = P that point is c itself. The returned (frames, 8, 4) array is the
+    derivative of the eight corner coordinates (x0..x3, y0..y3) with respect to
+    the new path's pixel parameters, found by finite differences per frame.
+    """
+    from stabilizer.render import _center_crop
+
+    width, height = frame_size
+    left, top, right, bottom = _center_crop(width, height, np.sqrt(minimum_area))
+    corners = np.array([[left, right - 1, right - 1, left], [top, top, bottom - 1, bottom - 1], [1, 1, 1, 1.0]])
+    base, radius = _pixel_parameters(path, frame_size)
+    jacobian = np.zeros((len(path), 8, 4))
+    for column in range(4):
+        moved = base.copy()
+        moved[:, column] += step
+        moved[:, 2:] /= radius
+        sources = (path @ np.linalg.inv(from_center_parameters(moved, frame_size)) @ corners)[:, :2, :]
+        jacobian[:, :, column] = (sources.reshape(len(path), 8) - corners[:2].reshape(8)) / step
+    return corners[:2].reshape(8), jacobian
+
+
+def smooth_l1_corners(path, frame_size, proximity=L1_CORNER_PROXIMITY, *, target=None, weights=PAPER_WEIGHTS,
+                      minimum_area=0.90, safety=CORNER_SAFETY_PX):
+    """L1-optimal path solved jointly for all four parameters under the crop-corner rule.
+
+    Cost: sum over parameters of w1|velocity| + w2|acceleration| + w3|jerk|, plus
+    proximity * |new - target|. The target is the original path unless another
+    path is given (the hybrid passes a Kalman-smoothed path). Rule: every crop
+    corner, read back from the source frame, stays inside it, with the corner
+    motion linearized around the original path. Unlike `smooth_l1`, the margin is
+    not split between shift and rotation beforehand; the solver decides.
+    """
+    width, height = frame_size
+    count = len(path)
+    corners, jacobian = corner_jacobians(path, frame_size, minimum_area)
+    original, radius = _pixel_parameters(path, frame_size)
+    goal = original if target is None else _pixel_parameters(target, frame_size)[0]
+
+    differences = [_difference_matrix(count, order) for order in (1, 2, 3)]
+    sizes = [matrix.shape[0] for matrix in differences]
+    positions = 4 * count                       # p, parameter after parameter
+    helpers = 4 * sum(sizes)                    # e >= |D p| for each parameter and order
+    total = positions + helpers + positions     # d >= |p - goal|
+    cost = np.concatenate([np.zeros(positions)]
+                          + [np.full(size, weight) for _ in range(4) for size, weight in zip(sizes, weights)]
+                          + [np.full(positions, max(proximity, TIE_BREAK * max(weights)))])
+
+    def columns(start, size):
+        return sparse.csr_matrix((np.ones(size), (np.arange(size), start + np.arange(size))), shape=(size, total))
+
+    blocks, limits_right, offset = [], [], positions
+    for parameter in range(4):
+        select = columns(parameter * count, count)
+        for matrix, size in zip(differences, sizes):
+            helper = columns(offset, size)
+            blocks += [matrix @ select - helper, -(matrix @ select) - helper]
+            limits_right += [np.zeros(size), np.zeros(size)]
+            offset += size
+        distance = columns(positions + helpers + parameter * count, count)
+        blocks += [select - distance, -select - distance]
+        limits_right += [goal[:, parameter], -goal[:, parameter]]
+
+    # Corner rule: low <= corner + J (p - original) <= high for each frame and coordinate.
+    rows = np.repeat(np.arange(8 * count), 4)
+    cols = (np.arange(4)[None, None, :] * count + np.arange(count)[:, None, None]).repeat(8, axis=1).ravel()
+    corner_rule = sparse.csr_matrix((jacobian.ravel(), (rows, cols)), shape=(8 * count, total))
+    low = np.r_[np.zeros(8)] + safety
+    high = np.r_[np.full(4, width - 1.0), np.full(4, height - 1.0)] - safety
+    known = np.einsum("tqj,tj->tq", jacobian, original).ravel() - np.tile(corners, count)
+    blocks += [corner_rule, -corner_rule]
+    limits_right += [np.tile(high, count) + known, -(np.tile(low, count) + known)]
+
+    bounds = [(None, None)] * positions + [(0, None)] * (helpers + positions)
+    result = linprog(cost, A_ub=sparse.vstack(blocks).tocsr(), b_ub=np.concatenate(limits_right),
+                     bounds=bounds, method="highs")
+    if not result.success:
+        raise RuntimeError(f"Corner-constrained L1 optimization failed: {result.message}")
+    smoothed = result.x[:positions].reshape(4, count).T
+    smoothed[:, 2:] /= radius
+    return from_center_parameters(smoothed, frame_size)
+
+
+def smooth_kalman_l1(path, frame_size, fps, process_noise=HYBRID_PROCESS_NOISE, proximity=HYBRID_PROXIMITY, **options):
+    """Hybrid: a light Kalman (RTS) pass removes fast shake, then corner-constrained L1
+    splits the motion into still, constant-speed, and ease pieces that stay close to
+    the Kalman path. The crop rule is still applied around the original path."""
+    from stabilizer.classic_smoothers import smooth_kalman
+
+    return smooth_l1_corners(path, frame_size, proximity, target=smooth_kalman(path, process_noise, fps), **options)
