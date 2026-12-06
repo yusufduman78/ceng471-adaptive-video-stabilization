@@ -70,11 +70,13 @@ def kalman_smooth_series(measurements, process_noise, dt=1.0, *, causal=False):
     """Kalman-filter one series, then run the RTS backward pass unless causal.
 
     Measurement noise is fixed at 1, so `process_noise` is the ratio
-    q / r: larger values trust the measurements more and smooth less.
+    q / r: larger values trust the measurements more and smooth less. It may be
+    one number or one value per frame (the adaptive Kalman uses the latter).
     """
     z = np.asarray(measurements, dtype=float)
     count = len(z)
-    transition, noise = _model(dt, process_noise)
+    per_frame = np.broadcast_to(np.asarray(process_noise, dtype=float), (count,))
+    transition, unit_noise = _model(dt, 1.0)
     observe = np.array([1.0, 0.0])
 
     predicted_state = np.zeros((count, 2))
@@ -87,7 +89,7 @@ def kalman_smooth_series(measurements, process_noise, dt=1.0, *, causal=False):
     for index in range(count):
         if index:
             x = transition @ x
-            p = transition @ p @ transition.T + noise
+            p = transition @ p @ transition.T + per_frame[index] * unit_noise
         predicted_state[index], predicted_cov[index] = x, p
         innovation_var = observe @ p @ observe + 1.0
         gain = p @ observe / innovation_var
@@ -114,3 +116,39 @@ def kalman_smooth_values(values, process_noise, dt=1.0, *, causal=False):
 def smooth_kalman(path, process_noise, fps, *, causal=False):
     """Kalman-smoothed similarity path, with time measured in seconds."""
     return similarity_matrices(kalman_smooth_values(path_parameters(path), process_noise, 1.0 / fps, causal=causal))
+
+
+# ---------------------------------------------------------------------------
+# Adaptive Kalman (process noise that changes with the motion)
+# ---------------------------------------------------------------------------
+# Frozen after development-only calibration on 19 cases
+# (scripts/calibrate_adaptive_kalman.py, docs/adaptive-kalman/calibration.json).
+ADAPTIVE_CALM_NOISE = 3.0
+ADAPTIVE_MOVING_NOISE = 100.0
+ADAPTIVE_ACCELERATION_PX = 0.02     # px per frame^2 at which the moving setting is reached
+ADAPTIVE_SPREAD_FRAMES = 4.0
+
+
+def adaptive_process_noise(parameters, calm, moving, acceleration_px, fps, spread_frames=ADAPTIVE_SPREAD_FRAMES):
+    """Per-frame q from how sharply the camera changes speed.
+
+    A calm first pass (q = calm) gives a shake-free estimate of the motion. The
+    acceleration of its x/y shift, in px per frame squared, is mapped to a
+    0..1 "change" score that saturates at acceleration_px and is spread over
+    nearby frames with a Gaussian. q then moves from calm (score 0) to moving
+    (score 1) on a log scale.
+    """
+    first = kalman_smooth_values(parameters, calm, 1.0 / fps)
+    acceleration = np.abs(np.gradient(np.gradient(first[:, :2], axis=0), axis=0)).max(axis=1)
+    change = np.clip(acceleration / acceleration_px, 0, 1)
+    change = gaussian_smooth_values(change[:, None], spread_frames)[:, 0]
+    return calm * (moving / calm) ** change
+
+
+def smooth_adaptive_kalman(path, fps, calm=ADAPTIVE_CALM_NOISE, moving=ADAPTIVE_MOVING_NOISE,
+                           acceleration_px=ADAPTIVE_ACCELERATION_PX):
+    """Two-pass Kalman (RTS): smooth hard where the camera is steady and trust the
+    measurements more where it starts, stops, or turns."""
+    parameters = path_parameters(path)
+    noise = adaptive_process_noise(parameters, calm, moving, acceleration_px, fps)
+    return similarity_matrices(kalman_smooth_values(parameters, noise, 1.0 / fps))

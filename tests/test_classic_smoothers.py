@@ -61,3 +61,29 @@ def test_smoothers_return_similarity_paths_and_keep_a_still_camera(smoother):
     result = smoother(still)
     assert result.shape == still.shape
     np.testing.assert_allclose(path_parameters(result), parameters, atol=1e-9)
+
+
+def test_per_frame_noise_equal_to_a_constant_gives_the_same_result():
+    rng = np.random.default_rng(11)
+    noisy = np.cumsum(rng.normal(0, 1, 90))
+    np.testing.assert_allclose(kalman_smooth_series(noisy, np.full(90, 40.0), 1 / FPS),
+                               kalman_smooth_series(noisy, 40.0, 1 / FPS))
+
+
+def test_adaptive_noise_rises_where_the_camera_starts_and_stops():
+    from stabilizer.classic_smoothers import adaptive_process_noise
+    frames = np.arange(160)
+    parameters = np.zeros((160, 4))
+    parameters[:, 0] = np.clip((frames - 40) / 40, 0, 1) * 30       # start at 40, stop at 80
+    noise = adaptive_process_noise(parameters, 3.0, 800.0, 0.04, FPS)
+    assert noise[[10, 130]] == pytest.approx(3.0, rel=0.15)          # still: calm setting
+    assert noise[60] < 10                                              # steady pan: close to calm
+    assert noise[[40, 80]].min() > 20 * noise[[10, 60, 130]].max()     # start and stop: much higher
+
+
+def test_adaptive_kalman_keeps_a_still_camera_still():
+    from stabilizer.classic_smoothers import smooth_adaptive_kalman
+    parameters = np.zeros((40, 4))
+    parameters[:, 0] = 5.0
+    still = similarity_matrices(parameters)
+    np.testing.assert_allclose(path_parameters(smooth_adaptive_kalman(still, FPS)), parameters, atol=1e-9)

@@ -58,11 +58,11 @@ def paths_for(estimated, rejected, settings):
     }
 
 
-def main(output_dir):
+def main(output_dir, cases_path=Path("data/fresh_cases.csv"), name="fresh_holdout"):
     cv2.setNumThreads(1)
     output_dir = Path(output_dir)
     settings = frozen_settings()
-    cases = [case for case in load_cases(Path("data/fresh_cases.csv")) if case["split"] == "held_out"]
+    cases = [case for case in load_cases(cases_path) if case["split"] == "held_out"]
     rows = []
     with tempfile.TemporaryDirectory() as tmp:
         for case in cases:
@@ -78,7 +78,7 @@ def main(output_dir):
             print(case["clip_id"], flush=True)
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    with (output_dir / "fresh_holdout.csv").open("w", newline="") as stream:
+    with (output_dir / f"{name}.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
@@ -96,10 +96,11 @@ def main(output_dir):
         "numpy": np.__version__, "scipy": scipy.__version__, "crop_floor": 0.90, "settings": settings,
         "cases": [case["clip_id"] for case in cases],
         "mean_target_rms_px": {m: {"full": mean(m, True), "transitions": mean(m, False)} for m in METHODS},
-        "kalman_l1_beats_kalman_clips": sum(c["kalman_l1"] < c["kalman"] for c in full_by_clip.values()),
+        "beats_kalman_clips": {m: sum(c[m] < c["kalman"] for c in full_by_clip.values())
+                               for m in METHODS if m != "kalman"},
         "best_method_per_clip": {cid: min(c, key=c.get) for cid, c in full_by_clip.items()},
     }
-    (output_dir / "fresh_holdout.json").write_text(json.dumps(summary, indent=1) + "\n")
+    (output_dir / f"{name}.json").write_text(json.dumps(summary, indent=1) + "\n")
     for method in METHODS:
         print(f"{method:12s} full {summary['mean_target_rms_px'][method]['full']:.3f}"
               f"  transitions {summary['mean_target_rms_px'][method]['transitions']:.3f}")

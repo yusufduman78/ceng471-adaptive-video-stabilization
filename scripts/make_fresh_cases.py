@@ -6,7 +6,12 @@ that look are calibrated on the original 4 plus these 15 development cases and
 tested once on the 20 fresh held-out cases. New seeds (2600-2619 and 2700-2719)
 make the clips independent of the earlier ones.
 
+A second sealed batch (seeds 2800-2819), data/fresh2_cases.csv, tests methods
+designed after the first fresh batch was opened. It repeats the same 15
+development cases so the file is self-contained.
+
 Usage: python scripts/make_fresh_cases.py data/fresh_cases.csv
+       python scripts/make_fresh_cases.py data/fresh2_cases.csv --second-batch
 """
 import csv
 import sys
@@ -33,7 +38,11 @@ def make(prefix, split, count, rng_seed, base_seed):
 
 
 if __name__ == "__main__":
-    rows = make("dev2", "dev", 15, 4711, 2600) + make("fresh", "held_out", 20, 4712, 2700)
+    development = make("dev2", "dev", 15, 4711, 2600)
+    if "--second-batch" in sys.argv[2:]:
+        rows = development + make("fresh2", "held_out", 20, 4713, 2800)
+    else:
+        rows = development + make("fresh", "held_out", 20, 4712, 2700)
     with open(sys.argv[1], "w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
         writer.writeheader()
