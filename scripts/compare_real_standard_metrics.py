@@ -4,6 +4,11 @@ Real clips have no known intended path, so the outputs are scored with the
 standard metrics of Liu et al. (2013) via stabilizer.standard_metrics:
 cropping (higher keeps more of the picture), distortion (1 = no stretching),
 and stability (share of low-frequency motion energy, higher is steadier).
+Stability is a ratio, so it cannot tell a nearly still output with small
+residual noise from a shaky one. The project's own absolute measure is
+therefore reported too: background jitter, the RMS acceleration (px/frame^2)
+of independent SIFT tracks inside hand-marked background regions, after the
+correction (stabilizer.evaluation, as in the earlier real-clip studies).
 
 Every setting is the one frozen on synthetic development cases (320x240, 24 fps)
 and is applied unchanged, with time-based settings converted to each clip's
@@ -29,6 +34,7 @@ from scripts.prepare_dataset import load_manifest
 from scripts.study_io import source_revision
 from stabilize import write_video
 from stabilizer.classic_smoothers import smooth_adaptive_kalman, smooth_gaussian, smooth_kalman
+from stabilizer.evaluation import MIN_TRACKS, background_triples, measure_background, rms
 from stabilizer.end_to_end import PRIMARY_FLOOR, fit_path, required_corrections
 from stabilizer.geometric_study import frame_correspondences
 from stabilizer.l1_path import smooth_kalman_l1, smooth_l1_corners
@@ -37,6 +43,7 @@ from stabilizer.standard_metrics import measure_videos
 from stabilizer.trajectory import correction_matrices
 
 MANIFESTS = (Path("data/clips.csv"), Path("data/followup_real_clips.csv"))
+REGIONS = (Path("data/background_regions.json"), Path("data/followup_real_regions.json"))
 METHODS = ("original", "fixed", "constant", "adaptive", "gaussian", "kalman", "adaptive_kalman",
            "l1_corners", "kalman_l1")
 
@@ -88,12 +95,17 @@ def main():
     args = parser.parse_args()
     cv2.setNumThreads(1)
     settings = frozen_settings()
+    regions = {}
+    for path in REGIONS:
+        regions.update(json.loads(path.read_text()))
     rows = []
     for clip in real_clips():
         source = Path(clip["path"])
         width, height, fps = int(clip["width"]), int(clip["height"]), float(clip["fps"])
         frames = read_video(source, int(clip["frame_count"]))
         path, valid = fit_path(frame_correspondences(frames), "similarity")
+        triples = list(background_triples(source, len(frames), regions[clip["clip_id"]]))
+        applied, clip_rows = {}, []
         for method in METHODS:
             started = perf_counter()
             corrections, crop, strengths = constrain_corrections(
@@ -105,15 +117,23 @@ def main():
             write_video(source, target, None, width, height, fps, corrections, crop)
             left, top, right, bottom = crop
             scores = measure_videos(source, target)
-            rows.append({"clip_id": clip["clip_id"], "scenario": clip["scenario"], "method": method,
+            applied[method] = corrections
+            clip_rows.append({"clip_id": clip["clip_id"], "scenario": clip["scenario"], "method": method,
                          "retained_area": round((right - left) * (bottom - top) / (width * height), 6),
                          "attenuated_frames": int(np.count_nonzero(strengths < 1)),
                          "rejected_steps": int(np.count_nonzero(~valid)),
                          **{key: (round(value, 6) if isinstance(value, float) else value)
                             for key, value in scores.items()},
                          "smoothing_ms": round(smoothing_ms, 1)})
-            print(clip["clip_id"], method, f"stability {scores['stability']:.3f}",
-                  f"cropping {scores['cropping']:.3f}", f"distortion {scores['distortion']:.3f}", flush=True)
+        traces, counts, _ = measure_background(triples, applied)
+        coverage = float(np.mean(counts[1:-1] >= MIN_TRACKS))
+        for row in clip_rows:
+            jitter = rms(traces[row["method"]])
+            row["background_jitter_px_per_frame2"] = float("nan") if jitter is None else round(jitter, 6)
+            row["tracking_coverage"] = round(coverage, 4)
+            print(row["clip_id"], row["method"], f"jitter {row['background_jitter_px_per_frame2']:.3f}",
+                  f"stability {row['stability']:.3f}", f"cropping {row['cropping']:.3f}", flush=True)
+        rows += clip_rows
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with (args.output_dir / "measurements.csv").open("w", newline="") as stream:
@@ -130,7 +150,7 @@ def main():
         "numpy": np.__version__, "scipy": scipy.__version__, "settings": settings,
         "clips": sorted({r["clip_id"] for r in rows}),
         "note": "timing columns (smoothing_ms) are informational and machine-dependent",
-        "means": {m: {key: mean(m, key) for key in ("stability", "stability_x", "stability_y",
+        "means": {m: {key: mean(m, key) for key in ("background_jitter_px_per_frame2", "stability", "stability_x", "stability_y",
                                                    "stability_rotation", "cropping", "distortion",
                                                    "retained_area", "attenuated_frames")}
                   for m in METHODS},
