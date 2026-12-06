@@ -1,0 +1,110 @@
+{
+ "revision": "abcf5b747e675da6e20f245459a8e2ed758bbd8e",
+ "python": "3.9.6",
+ "opencv": "4.12.0",
+ "numpy": "2.0.2",
+ "scipy": "1.13.1",
+ "crop_floor": 0.9,
+ "settings": {
+  "calibration_revision": "e2502630d308b27195b068991012a20a7c628fa6",
+  "constant_weight": 0.3,
+  "gaussian_sigma_frames": 5.5,
+  "kalman_process_noise": 25.1,
+  "l1_corner_proximity": 5.0,
+  "hybrid_process_noise": 250.0,
+  "hybrid_proximity": 3.0,
+  "adaptive_kalman_calibration_revision": "6040dd75b97fc8ae6cd8b23bc0c3eed23d0b0725",
+  "adaptive_kalman": {
+   "calm": 3.0,
+   "moving": 100.0,
+   "acceleration_px": 0.02
+  }
+ },
+ "cases": [
+  "fresh2_00_stationary",
+  "fresh2_01_steady_pan",
+  "fresh2_02_abrupt_pan",
+  "fresh2_03_gradual_pan",
+  "fresh2_04_roll_zoom",
+  "fresh2_05_stationary",
+  "fresh2_06_steady_pan",
+  "fresh2_07_abrupt_pan",
+  "fresh2_08_gradual_pan",
+  "fresh2_09_roll_zoom",
+  "fresh2_10_stationary",
+  "fresh2_11_steady_pan",
+  "fresh2_12_abrupt_pan",
+  "fresh2_13_gradual_pan",
+  "fresh2_14_roll_zoom",
+  "fresh2_15_stationary",
+  "fresh2_16_steady_pan",
+  "fresh2_17_abrupt_pan",
+  "fresh2_18_gradual_pan",
+  "fresh2_19_roll_zoom"
+ ],
+ "mean_target_rms_px": {
+  "original": {
+   "full": 3.8475,
+   "transitions": 3.2598
+  },
+  "constant": {
+   "full": 0.5075,
+   "transitions": 0.4788
+  },
+  "adaptive": {
+   "full": 0.66,
+   "transitions": 0.6313
+  },
+  "gaussian": {
+   "full": 0.2965,
+   "transitions": 0.4022
+  },
+  "kalman": {
+   "full": 0.2373,
+   "transitions": 0.2522
+  },
+  "adaptive_kalman": {
+   "full": 0.2111,
+   "transitions": 0.232
+  },
+  "l1_corners": {
+   "full": 0.4252,
+   "transitions": 0.4709
+  },
+  "kalman_l1": {
+   "full": 0.2438,
+   "transitions": 0.1627
+  }
+ },
+ "beats_kalman_clips": {
+  "original": 0,
+  "constant": 2,
+  "adaptive": 0,
+  "gaussian": 1,
+  "adaptive_kalman": 14,
+  "l1_corners": 3,
+  "kalman_l1": 13
+ },
+ "best_method_per_clip": {
+  "fresh2_00_stationary": "l1_corners",
+  "fresh2_01_steady_pan": "kalman",
+  "fresh2_02_abrupt_pan": "kalman_l1",
+  "fresh2_03_gradual_pan": "kalman_l1",
+  "fresh2_04_roll_zoom": "kalman_l1",
+  "fresh2_05_stationary": "kalman",
+  "fresh2_06_steady_pan": "adaptive_kalman",
+  "fresh2_07_abrupt_pan": "kalman_l1",
+  "fresh2_08_gradual_pan": "kalman_l1",
+  "fresh2_09_roll_zoom": "kalman_l1",
+  "fresh2_10_stationary": "kalman",
+  "fresh2_11_steady_pan": "adaptive_kalman",
+  "fresh2_12_abrupt_pan": "kalman_l1",
+  "fresh2_13_gradual_pan": "kalman_l1",
+  "fresh2_14_roll_zoom": "adaptive_kalman",
+  "fresh2_15_stationary": "kalman",
+  "fresh2_16_steady_pan": "adaptive_kalman",
+  "fresh2_17_abrupt_pan": "kalman_l1",
+  "fresh2_18_gradual_pan": "kalman_l1",
+  "fresh2_19_roll_zoom": "kalman_l1"
+ }
+}
