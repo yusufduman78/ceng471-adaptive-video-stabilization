@@ -13,7 +13,8 @@ from scripts.compare_smoothing import write_pair
 from stabilizer.smoothing_study import load_cases, motion_paths, apply_correction, error_signals, point_rms, fixed_paths
 from stabilizer.trajectory import similarity_matrices
 from stabilizer.classic_smoothers import smooth_gaussian, smooth_kalman
-from generate_fixture import FPS
+from stabilizer.l1_path import L1_ROTATION_SHARE, PAPER_WEIGHTS, smooth_l1
+from generate_fixture import FPS, HEIGHT, WIDTH
 from scripts.study_io import source_revision
 
 cv2.setNumThreads(1)
@@ -41,6 +42,10 @@ sigmas = np.round(np.arange(1.0, 8.01, 0.25), 2)
 out["gaussian"] = {float(s): score(lambda e, s=s: smooth_gaussian(e, s)) for s in sigmas}
 qs = [float(f"{q:.3g}") for q in np.logspace(1, 6, 26)]
 out["kalman"] = {q: score(lambda e, q=q: smooth_kalman(e, q, FPS)) for q in qs}
+proximities = [0.0, 0.1, 0.3, 1.0, 2.0, 3.0, 5.0, 10.0, 20.0, 50.0, 100.0]
+out["l1"] = {"weights": PAPER_WEIGHTS, "rotation_share": L1_ROTATION_SHARE,
+             "by_proximity": {p: score(lambda e, p=p: smooth_l1(e, (WIDTH, HEIGHT), 0.90, L1_ROTATION_SHARE, PAPER_WEIGHTS, p))
+                              for p in proximities}}
 Path(sys.argv[1]).parent.mkdir(parents=True, exist_ok=True)
 Path(sys.argv[1]).write_text(json.dumps(out, indent=1) + "\n")
 best_s = min(out["gaussian"], key=lambda s: out["gaussian"][s][0])
@@ -50,3 +55,5 @@ print("gaussian best sigma", best_s, out["gaussian"][best_s])
 for s in (2.0, 3.0, 3.75, 4.0, 5.0, 6.0): print("  sigma", s, out["gaussian"][s][0])
 print("kalman best q", best_q, out["kalman"][best_q])
 for q in qs[::3]: print("  q", q, round(out["kalman"][q][0], 4))
+best_p = min(out["l1"]["by_proximity"], key=lambda p: out["l1"]["by_proximity"][p][0])
+print("l1 best proximity", best_p, out["l1"]["by_proximity"][best_p])
