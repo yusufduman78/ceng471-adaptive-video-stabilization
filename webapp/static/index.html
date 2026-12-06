@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adaptive Video Stabilization</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <rect x="3" y="7" width="26" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2"/>
+      <path d="M6 19 C 10 12, 13 22, 17 15 S 24 13, 26 16" fill="none" stroke="currentColor" stroke-width="2" opacity=".35"/>
+      <path d="M6 17 L 26 15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+    <div>
+      <div class="title">Adaptive Video Stabilization</div>
+      <div class="subtitle">CENG471 Image Processing · Project ID22</div>
+    </div>
+  </div>
+  <nav class="toplinks">
+    <a href="#how">How it works</a>
+  </nav>
+</header>
+
+<main class="layout">
+  <aside class="panel setup">
+    <section>
+      <h2><span class="step">1</span>Video</h2>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="video/*" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span class="drop-main">Drop a video here or <u>browse</u></span>
+        <span class="drop-sub">MP4, MOV, WebM · first 30 s, up to 960 px wide</span>
+      </label>
+      <div class="samples-head">or try a sample</div>
+      <div class="samples" id="samples"></div>
+      <div class="video-info" id="videoInfo" hidden></div>
+    </section>
+
+    <section>
+      <h2><span class="step">2</span>Smoother</h2>
+      <div class="methods" id="methods"></div>
+    </section>
+
+    <section>
+      <h2><span class="step">3</span>Crop</h2>
+      <div class="slider-row">
+        <input type="range" id="area" min="80" max="98" step="1" value="90">
+        <output id="areaOut">90%</output>
+      </div>
+      <p class="hint">Minimum share of the picture to keep. A smaller crop leaves more room to cancel shake.</p>
+    </section>
+
+    <button class="primary" id="go" disabled>Stabilize</button>
+    <div class="progress" id="progress" hidden>
+      <ol class="stages" id="stages"></ol>
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="error" id="error" hidden></div>
+    </div>
+  </aside>
+
+  <section class="stage-area">
+    <div class="empty" id="empty">
+      <div class="empty-art">
+        <div class="frame shaky"></div>
+        <div class="arrow">→</div>
+        <div class="frame steady"></div>
+      </div>
+      <h1>Shaky in, steady out.</h1>
+      <p>Pick a sample or drop your own clip, choose a smoother, and compare the original with the stabilized result frame by frame.</p>
+    </div>
+
+    <div class="results" id="results" hidden>
+      <div class="viewer-head">
+        <div class="tabs" id="viewTabs">
+          <button data-view="side" class="active">Side by side</button>
+          <button data-view="wipe">Wipe</button>
+          <button data-view="single">Stabilized only</button>
+        </div>
+        <div class="runs" id="runs"></div>
+      </div>
+
+      <div class="viewer side" id="viewer">
+        <figure class="pane left">
+          <video id="vOriginal" muted playsinline preload="auto"></video>
+          <figcaption>Original</figcaption>
+        </figure>
+        <figure class="pane right">
+          <video id="vStable" muted playsinline preload="auto"></video>
+          <figcaption id="stableCaption">Stabilized</figcaption>
+        </figure>
+        <div class="wipe-handle" id="wipeHandle"><span></span></div>
+      </div>
+
+      <div class="transport">
+        <button class="icon" id="play" title="Play / pause (space)">▶</button>
+        <button class="icon" id="prev" title="Previous frame (←)">⟨</button>
+        <button class="icon" id="next" title="Next frame (→)">⟩</button>
+        <input type="range" id="seek" min="0" max="1000" value="0">
+        <span class="clock" id="clock">0.00 s</span>
+        <select id="speed" title="Playback speed">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option>
+        </select>
+        <label class="loop"><input type="checkbox" id="loop" checked> Loop</label>
+      </div>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="charts">
+        <div class="charts-head">
+          <h3>Camera motion</h3>
+          <div class="tabs small" id="chartTabs">
+            <button data-chart="speed" class="active">Motion per frame</button>
+            <button data-chart="position">Position</button>
+          </div>
+          <div class="legend"><span class="sw original"></span>Estimated (shaky) <span class="sw stable"></span>After stabilization</div>
+        </div>
+        <div class="chart" id="chartX"></div>
+        <div class="chart" id="chartY"></div>
+        <div class="chart" id="chartR"></div>
+        <p class="hint" id="chartHint"></p>
+      </div>
+
+      <div class="downloads" id="downloads"></div>
+    </div>
+  </section>
+</main>
+
+<section class="how" id="how">
+  <h2>How it works</h2>
+  <ol class="pipeline">
+    <li><b>Track</b><span>Corners are followed from frame to frame with pyramidal Lucas–Kanade optical flow, checked forward and backward.</span></li>
+    <li><b>Fit motion</b><span>A robust similarity transform (shift, rotation, zoom) is fitted with RANSAC, so moving people and cars are ignored.</span></li>
+    <li><b>Camera path</b><span>Frame-to-frame motions are chained into the camera's path over the whole clip.</span></li>
+    <li><b>Smooth</b><span>The chosen smoother keeps the intended motion and removes the shake: Kalman, adaptive Kalman, L1 optimal path, or the hybrid.</span></li>
+    <li><b>Crop &amp; render</b><span>Each frame is warped by the difference between the smooth and the shaky path, and one shared crop hides the moving borders.</span></li>
+  </ol>
+</section>
+
+<footer class="foot">Runs locally. Sample clips: Shakiness-QuAD (Dakkar et al. 2024, CC BY 4.0) and procedural fixtures.</footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

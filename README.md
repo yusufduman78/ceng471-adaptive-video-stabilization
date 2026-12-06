@@ -41,7 +41,19 @@ python stabilize.py outputs/synthetic-pan.mp4 --mode adaptive --output outputs/a
 
 The comparison shows the input on the left and the stabilized output on the right. Both modes use a 90% minimum retained image area by default. The fixed smoother uses a radius of 0.25 seconds. The adaptive smoother can blend that with a 0.125-second radius when the motion changes. A common centered crop within each run keeps its framing consistent. The diagnostics record the motion path, applied corrections, and adaptive decisions. See the [adaptive method and development results](docs/adaptive-smoothing.md).
 
+The newer smoothers are available through the same tool: `--mode kalman-l1` (the Kalman → L1 hybrid), `--mode adaptive-kalman`, `--mode kalman`, `--mode l1` (corner-constrained L1 optimal path), and `--mode gaussian`. They use the frozen settings in [stabilizer/methods.py](stabilizer/methods.py), and `tests/test_methods.py` checks those settings against the calibration records.
+
 Install `pytest==8.4.2` and run `python -m pytest -q` to verify the baseline.
+
+## Demo web app
+
+A local web page lets you upload a clip or pick a sample, choose a smoother and a crop, and compare the original with the stabilized result. It offers side-by-side, wipe, and frame-by-frame views, along with camera-motion charts and downloads. It needs `ffmpeg` with libx264 on `PATH` and uses only the standard library on top of the project's dependencies:
+
+```sh
+python -m webapp.server        # http://127.0.0.1:8472
+```
+
+Uploads are converted to constant-frame-rate H.264. The first 30 s are kept, at most 960 px wide. Phone `.mov` and HEVC files work. The camera motion is estimated once per upload, so trying another smoother only repeats smoothing, cropping, and rendering. Files are kept under `outputs/webapp/`. The server listens on 127.0.0.1 only.
 
 ## Proposed method
 

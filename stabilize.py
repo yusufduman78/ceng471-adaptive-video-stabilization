@@ -1,4 +1,4 @@
-"""Stabilize a short single-shot MP4 with fixed or adaptive smoothing."""
+"""Stabilize a short single-shot MP4 with any of the project's camera-path smoothers."""
 import argparse
 import json
 import math
@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 import cv2
 import numpy as np
 
+from stabilizer.methods import smooth_path
 from stabilizer.motion import estimate_motion
 from stabilizer.render import constrain_corrections, warp_and_crop
 from stabilizer.trajectory import compose_path, correction_matrices, smooth_adaptive, smooth_constant, smooth_fixed
@@ -87,6 +88,10 @@ def write_video(source, output, comparison, width, height, fps, corrections, cro
                 comparison_writer.write(np.concatenate([frame, stabilized], axis=1))
 
 
+REGISTRY_MODES = {"kalman-l1": "kalman_l1", "adaptive-kalman": "adaptive_kalman", "kalman": "kalman",
+                  "l1": "l1", "gaussian": "gaussian"}
+
+
 def stabilize(args):
     width, height, fps, original, invalid = scan_video(args.input)
     radius = min(round(args.radius_seconds * fps), len(original) - 1)
@@ -94,7 +99,12 @@ def stabilize(args):
     if args.mode != "fixed":
         short_radius = min(round(args.short_radius_seconds * fps), len(original) - 1)
         diagnostics_settings["short_radius_frames"] = short_radius
-    if args.mode == "constant":
+    if args.mode in REGISTRY_MODES:
+        valid_steps = np.ones(len(original) - 1, dtype=bool)
+        valid_steps[np.asarray(invalid, dtype=int) - 1] = False
+        smoothed = smooth_path(REGISTRY_MODES[args.mode], original, valid_steps, fps, (width, height))
+        diagnostics_settings["method"] = REGISTRY_MODES[args.mode]
+    elif args.mode == "constant":
         smoothed = smooth_constant(original, short_radius, radius)
         diagnostics_settings["short_window_weight"] = 0.30
     elif args.mode in ("adaptive", "adaptive-persistence"):
@@ -151,7 +161,8 @@ def stabilize(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
-    parser.add_argument("--mode", choices=["fixed", "constant", "adaptive", "adaptive-persistence"], default="fixed")
+    parser.add_argument("--mode", choices=["fixed", "constant", "adaptive", "adaptive-persistence", *REGISTRY_MODES],
+                        default="fixed")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--comparison", type=Path, help="Optional side-by-side MP4.")
     parser.add_argument("--diagnostics", type=Path, help="Optional JSON with per-frame transforms.")
@@ -177,7 +188,7 @@ def main():
         parser.error("Minimum retained area must be in (0, 1].")
     if not math.isfinite(args.radius_seconds) or args.radius_seconds < 0:
         parser.error("Smoothing radius must be finite and nonnegative.")
-    if args.mode != "fixed":
+    if args.mode in ("constant", "adaptive", "adaptive-persistence"):
         if not 0 <= args.short_radius_seconds <= args.radius_seconds:
             parser.error("Short radius must be between zero and the long radius.")
     if args.mode in ("adaptive", "adaptive-persistence"):
