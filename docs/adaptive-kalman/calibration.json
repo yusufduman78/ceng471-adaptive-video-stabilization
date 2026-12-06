@@ -1,0 +1,358 @@
+{
+ "revision": "6040dd75b97fc8ae6cd8b23bc0c3eed23d0b0725",
+ "python": "3.9.6",
+ "opencv": "4.12.0",
+ "numpy": "2.0.2",
+ "scipy": "1.13.1",
+ "fps": 24,
+ "crop_floor": 0.9,
+ "metric": "[mean target RMS over full clips, mean over transition windows] (px); full clips select",
+ "cases": [
+  "dev_static_mix",
+  "dev_pan_tone",
+  "dev_abrupt_burst",
+  "dev_gradual_chirp",
+  "dev2_00_stationary",
+  "dev2_01_steady_pan",
+  "dev2_02_abrupt_pan",
+  "dev2_03_gradual_pan",
+  "dev2_04_roll_zoom",
+  "dev2_05_stationary",
+  "dev2_06_steady_pan",
+  "dev2_07_abrupt_pan",
+  "dev2_08_gradual_pan",
+  "dev2_09_roll_zoom",
+  "dev2_10_stationary",
+  "dev2_11_steady_pan",
+  "dev2_12_abrupt_pan",
+  "dev2_13_gradual_pan",
+  "dev2_14_roll_zoom"
+ ],
+ "kalman_25.1_reference": [
+  0.1637,
+  0.2248
+ ],
+ "adaptive_kalman": {
+  "calm=3.0,moving=100.0,acceleration_px=0.02": [
+   0.1301,
+   0.1764
+  ],
+  "calm=3.0,moving=100.0,acceleration_px=0.04": [
+   0.1432,
+   0.2297
+  ],
+  "calm=3.0,moving=100.0,acceleration_px=0.05": [
+   0.1539,
+   0.2592
+  ],
+  "calm=3.0,moving=100.0,acceleration_px=0.07": [
+   0.1721,
+   0.3032
+  ],
+  "calm=3.0,moving=100.0,acceleration_px=0.1": [
+   0.1908,
+   0.3446
+  ],
+  "calm=3.0,moving=200.0,acceleration_px=0.02": [
+   0.1406,
+   0.1929
+  ],
+  "calm=3.0,moving=200.0,acceleration_px=0.04": [
+   0.1362,
+   0.2071
+  ],
+  "calm=3.0,moving=200.0,acceleration_px=0.05": [
+   0.1451,
+   0.2352
+  ],
+  "calm=3.0,moving=200.0,acceleration_px=0.07": [
+   0.1622,
+   0.28
+  ],
+  "calm=3.0,moving=200.0,acceleration_px=0.1": [
+   0.1816,
+   0.3245
+  ],
+  "calm=3.0,moving=400.0,acceleration_px=0.02": [
+   0.1654,
+   0.2413
+  ],
+  "calm=3.0,moving=400.0,acceleration_px=0.04": [
+   0.132,
+   0.191
+  ],
+  "calm=3.0,moving=400.0,acceleration_px=0.05": [
+   0.1387,
+   0.2157
+  ],
+  "calm=3.0,moving=400.0,acceleration_px=0.07": [
+   0.1541,
+   0.2597
+  ],
+  "calm=3.0,moving=400.0,acceleration_px=0.1": [
+   0.1734,
+   0.3061
+  ],
+  "calm=3.0,moving=800.0,acceleration_px=0.02": [
+   0.2079,
+   0.3268
+  ],
+  "calm=3.0,moving=800.0,acceleration_px=0.04": [
+   0.1303,
+   0.181
+  ],
+  "calm=3.0,moving=800.0,acceleration_px=0.05": [
+   0.1342,
+   0.2001
+  ],
+  "calm=3.0,moving=800.0,acceleration_px=0.07": [
+   0.1475,
+   0.242
+  ],
+  "calm=3.0,moving=800.0,acceleration_px=0.1": [
+   0.1661,
+   0.2893
+  ],
+  "calm=5.0,moving=100.0,acceleration_px=0.02": [
+   0.1406,
+   0.1823
+  ],
+  "calm=5.0,moving=100.0,acceleration_px=0.04": [
+   0.1409,
+   0.2067
+  ],
+  "calm=5.0,moving=100.0,acceleration_px=0.05": [
+   0.1471,
+   0.2277
+  ],
+  "calm=5.0,moving=100.0,acceleration_px=0.07": [
+   0.1586,
+   0.2592
+  ],
+  "calm=5.0,moving=100.0,acceleration_px=0.1": [
+   0.1708,
+   0.289
+  ],
+  "calm=5.0,moving=200.0,acceleration_px=0.02": [
+   0.156,
+   0.2055
+  ],
+  "calm=5.0,moving=200.0,acceleration_px=0.04": [
+   0.1372,
+   0.1897
+  ],
+  "calm=5.0,moving=200.0,acceleration_px=0.05": [
+   0.1412,
+   0.208
+  ],
+  "calm=5.0,moving=200.0,acceleration_px=0.07": [
+   0.1513,
+   0.2398
+  ],
+  "calm=5.0,moving=200.0,acceleration_px=0.1": [
+   0.1638,
+   0.2722
+  ],
+  "calm=5.0,moving=400.0,acceleration_px=0.02": [
+   0.1874,
+   0.2635
+  ],
+  "calm=5.0,moving=400.0,acceleration_px=0.04": [
+   0.1371,
+   0.1807
+  ],
+  "calm=5.0,moving=400.0,acceleration_px=0.05": [
+   0.1378,
+   0.1934
+  ],
+  "calm=5.0,moving=400.0,acceleration_px=0.07": [
+   0.1458,
+   0.2235
+  ],
+  "calm=5.0,moving=400.0,acceleration_px=0.1": [
+   0.1577,
+   0.257
+  ],
+  "calm=5.0,moving=800.0,acceleration_px=0.02": [
+   0.2381,
+   0.3611
+  ],
+  "calm=5.0,moving=800.0,acceleration_px=0.04": [
+   0.1403,
+   0.1795
+  ],
+  "calm=5.0,moving=800.0,acceleration_px=0.05": [
+   0.1367,
+   0.1839
+  ],
+  "calm=5.0,moving=800.0,acceleration_px=0.07": [
+   0.1417,
+   0.2096
+  ],
+  "calm=5.0,moving=800.0,acceleration_px=0.1": [
+   0.1526,
+   0.2434
+  ],
+  "calm=7.0,moving=100.0,acceleration_px=0.02": [
+   0.1531,
+   0.1917
+  ],
+  "calm=7.0,moving=100.0,acceleration_px=0.04": [
+   0.144,
+   0.1987
+  ],
+  "calm=7.0,moving=100.0,acceleration_px=0.05": [
+   0.147,
+   0.2136
+  ],
+  "calm=7.0,moving=100.0,acceleration_px=0.07": [
+   0.1543,
+   0.2377
+  ],
+  "calm=7.0,moving=100.0,acceleration_px=0.1": [
+   0.1627,
+   0.2607
+  ],
+  "calm=7.0,moving=200.0,acceleration_px=0.02": [
+   0.1756,
+   0.2223
+  ],
+  "calm=7.0,moving=200.0,acceleration_px=0.04": [
+   0.1442,
+   0.1877
+  ],
+  "calm=7.0,moving=200.0,acceleration_px=0.05": [
+   0.144,
+   0.1982
+  ],
+  "calm=7.0,moving=200.0,acceleration_px=0.07": [
+   0.1491,
+   0.2212
+  ],
+  "calm=7.0,moving=200.0,acceleration_px=0.1": [
+   0.1573,
+   0.2462
+  ],
+  "calm=7.0,moving=400.0,acceleration_px=0.02": [
+   0.2158,
+   0.2901
+  ],
+  "calm=7.0,moving=400.0,acceleration_px=0.04": [
+   0.1489,
+   0.1859
+  ],
+  "calm=7.0,moving=400.0,acceleration_px=0.05": [
+   0.144,
+   0.1889
+  ],
+  "calm=7.0,moving=400.0,acceleration_px=0.07": [
+   0.1456,
+   0.2078
+  ],
+  "calm=7.0,moving=400.0,acceleration_px=0.1": [
+   0.1528,
+   0.2334
+  ],
+  "calm=7.0,moving=800.0,acceleration_px=0.02": [
+   0.2766,
+   0.3984
+  ],
+  "calm=7.0,moving=800.0,acceleration_px=0.04": [
+   0.1585,
+   0.1945
+  ],
+  "calm=7.0,moving=800.0,acceleration_px=0.05": [
+   0.1468,
+   0.1855
+  ],
+  "calm=7.0,moving=800.0,acceleration_px=0.07": [
+   0.1439,
+   0.1976
+  ],
+  "calm=7.0,moving=800.0,acceleration_px=0.1": [
+   0.1493,
+   0.222
+  ],
+  "calm=10.0,moving=100.0,acceleration_px=0.02": [
+   0.17,
+   0.2049
+  ],
+  "calm=10.0,moving=100.0,acceleration_px=0.04": [
+   0.1523,
+   0.1996
+  ],
+  "calm=10.0,moving=100.0,acceleration_px=0.05": [
+   0.1519,
+   0.2071
+  ],
+  "calm=10.0,moving=100.0,acceleration_px=0.07": [
+   0.1542,
+   0.2221
+  ],
+  "calm=10.0,moving=100.0,acceleration_px=0.1": [
+   0.1586,
+   0.2383
+  ],
+  "calm=10.0,moving=200.0,acceleration_px=0.02": [
+   0.2029,
+   0.2459
+  ],
+  "calm=10.0,moving=200.0,acceleration_px=0.04": [
+   0.1593,
+   0.1985
+  ],
+  "calm=10.0,moving=200.0,acceleration_px=0.05": [
+   0.1539,
+   0.1987
+  ],
+  "calm=10.0,moving=200.0,acceleration_px=0.07": [
+   0.1522,
+   0.2101
+  ],
+  "calm=10.0,moving=200.0,acceleration_px=0.1": [
+   0.1553,
+   0.2265
+  ],
+  "calm=10.0,moving=400.0,acceleration_px=0.02": [
+   0.2561,
+   0.3264
+  ],
+  "calm=10.0,moving=400.0,acceleration_px=0.04": [
+   0.1731,
+   0.2106
+  ],
+  "calm=10.0,moving=400.0,acceleration_px=0.05": [
+   0.1603,
+   0.1984
+  ],
+  "calm=10.0,moving=400.0,acceleration_px=0.07": [
+   0.1524,
+   0.2021
+  ],
+  "calm=10.0,moving=400.0,acceleration_px=0.1": [
+   0.1531,
+   0.2168
+  ],
+  "calm=10.0,moving=800.0,acceleration_px=0.02": [
+   0.33,
+   0.4466
+  ],
+  "calm=10.0,moving=800.0,acceleration_px=0.04": [
+   0.1943,
+   0.2376
+  ],
+  "calm=10.0,moving=800.0,acceleration_px=0.05": [
+   0.1711,
+   0.2064
+  ],
+  "calm=10.0,moving=800.0,acceleration_px=0.07": [
+   0.1549,
+   0.198
+  ],
+  "calm=10.0,moving=800.0,acceleration_px=0.1": [
+   0.1521,
+   0.2091
+  ]
+ },
+ "chosen": "calm=3.0,moving=100.0,acceleration_px=0.02"
+}
