@@ -97,6 +97,6 @@ def measure_warp_ms(frames, corrections, crop):
     for _ in range(3):
         start = perf_counter()
         for frame, correction in zip(frames, corrections):
-            warp_and_crop(frame, correction, crop)
+            warp_and_crop(frame, correction, crop, two_pass=True)
         samples.append((perf_counter() - start) * 1000 / len(frames))
     return median(samples)

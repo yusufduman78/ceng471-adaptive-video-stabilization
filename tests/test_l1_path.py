@@ -113,3 +113,16 @@ def test_hybrid_keeps_a_still_camera_still_and_follows_a_pan():
     pan = similarity_matrices(parameters)
     np.testing.assert_allclose(center_parameters(smooth_kalman_l1(pan, SIZE, 24), SIZE),
                                center_parameters(pan, SIZE), atol=0.05)
+
+
+def correction_zoom(path, smoothed):
+    return np.exp(center_parameters(correction_matrices(path, smoothed), SIZE)[:, 3]) - 1
+
+
+def test_corner_l1_cannot_zoom_in_to_make_a_large_shake_fit():
+    # A 30 px shake is far beyond the 8 px margin of a 90% crop at 320x240.
+    path = shaky_still_path(30.0)
+    unbounded = correction_zoom(path, smooth_l1_corners(path, SIZE, max_zoom=None))
+    assert unbounded.max() > 0.05                     # the corner rule alone allows zooming in
+    for smoothed in (smooth_l1_corners(path, SIZE), smooth_kalman_l1(path, SIZE, 24)):
+        assert np.abs(correction_zoom(path, smoothed)).max() <= 0.02 + 1e-6

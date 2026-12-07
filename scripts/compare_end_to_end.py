@@ -76,7 +76,7 @@ def render_preview(clip_dir, source, clip_id, fps, frames, primary, credit, fram
     for axis, (mode, (corrections, _, _)) in zip(figure.subplots(2, 3).flat, primary.items()):
         target = clip_dir / f"{mode}-equal-crop.mp4"
         write_video(source, target, None, width, height, fps, corrections, crop)
-        still = warp_and_crop(frames[frame_index], corrections[frame_index], crop)
+        still = warp_and_crop(frames[frame_index], corrections[frame_index], crop, two_pass=True)
         axis.imshow(cv2.cvtColor(still, cv2.COLOR_BGR2RGB))
         axis.set_title(MODE_LABELS[mode], fontsize=9)
         axis.set_axis_off()

@@ -73,8 +73,32 @@ def constrain_corrections(corrections, width, height, minimum_area, *, interpola
     return applied, crop, strengths
 
 
-def warp_and_crop(frame, correction, crop):
-    height, width = frame.shape[:2]
-    warped = cv2.warpAffine(frame, correction[:2], (width, height))
+def crop_to_frame(crop, width, height):
+    """The affine map that takes the crop rectangle to the full output frame.
+
+    It uses the same pixel-center convention as cv2.resize, so composing it with
+    a correction gives the same geometry as warping, cropping, and resizing.
+    """
     left, top, right, bottom = crop
-    return cv2.resize(warped[top:bottom, left:right], (width, height))
+    scale_x, scale_y = width / (right - left), height / (bottom - top)
+    return np.array([[scale_x, 0.0, (0.5 - left) * scale_x - 0.5],
+                     [0.0, scale_y, (0.5 - top) * scale_y - 0.5],
+                     [0.0, 0.0, 1.0]])
+
+
+def warp_and_crop(frame, correction, crop, *, two_pass=False):
+    """Apply the correction and the crop in one resampling step.
+
+    Warping and then resizing the crop interpolates every pixel twice, and two
+    bilinear passes blur fine detail visibly. One Lanczos pass keeps most of it.
+    `two_pass=True` keeps the earlier warp-then-resize renderer, which produced
+    the results recorded before the single-pass change.
+    """
+    height, width = frame.shape[:2]
+    if two_pass:
+        left, top, right, bottom = crop
+        warped = cv2.warpAffine(frame, correction[:2], (width, height))
+        return cv2.resize(warped[top:bottom, left:right], (width, height))
+    combined = crop_to_frame(crop, width, height) @ correction
+    return cv2.warpAffine(frame, combined[:2], (width, height), flags=cv2.INTER_LANCZOS4,
+                          borderMode=cv2.BORDER_REPLICATE)

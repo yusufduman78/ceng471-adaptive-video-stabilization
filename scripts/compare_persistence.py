@@ -149,7 +149,7 @@ def save_preview(path, frames, fps, applied):
         for index, frame in enumerate(frames):
             panels = []
             for mode, (warps, _, _) in selected.items():
-                panel = warp_and_crop(frame, warps[index], viewport)
+                panel = warp_and_crop(frame, warps[index], viewport, two_pass=True)
                 cv2.rectangle(panel, (0, 0), (WIDTH, 27), (25, 23, 22), -1)
                 cv2.putText(panel, mode.replace("_", " ").title(), (10, 20),
                             cv2.FONT_HERSHEY_SIMPLEX, .55, (255, 255, 255), 1, cv2.LINE_AA)

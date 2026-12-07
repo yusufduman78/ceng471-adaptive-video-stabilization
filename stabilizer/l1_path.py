@@ -177,6 +177,10 @@ L1_CORNER_PROXIMITY = 5.0
 HYBRID_PROCESS_NOISE = 250.0
 HYBRID_PROXIMITY = 3.0
 CORNER_SAFETY_PX = 0.25
+# Largest zoom a corrected frame may have relative to the original frame. The
+# corner rule alone also accepts zooming in, which buys translation room by
+# cutting far more than the crop allows (up to 20% on NUS running clips).
+L1_MAX_CORRECTION_ZOOM = 0.02
 
 
 def _pixel_parameters(path, frame_size):
@@ -214,7 +218,7 @@ def corner_jacobians(path, frame_size, minimum_area=0.90, step=1e-3):
 
 
 def smooth_l1_corners(path, frame_size, proximity=L1_CORNER_PROXIMITY, *, target=None, weights=PAPER_WEIGHTS,
-                      minimum_area=0.90, safety=CORNER_SAFETY_PX):
+                      minimum_area=0.90, safety=CORNER_SAFETY_PX, max_zoom=L1_MAX_CORRECTION_ZOOM):
     """L1-optimal path solved jointly for all four parameters under the crop-corner rule.
 
     Cost: sum over parameters of w1|velocity| + w2|acceleration| + w3|jerk|, plus
@@ -222,7 +226,9 @@ def smooth_l1_corners(path, frame_size, proximity=L1_CORNER_PROXIMITY, *, target
     path is given (the hybrid passes a Kalman-smoothed path). Rule: every crop
     corner, read back from the source frame, stays inside it, with the corner
     motion linearized around the original path. Unlike `smooth_l1`, the margin is
-    not split between shift and rotation beforehand; the solver decides.
+    not split between shift and rotation beforehand; the solver decides. The
+    correction's zoom stays within `max_zoom` (None removes the bound), so the
+    solver cannot zoom in to make the corners fit.
     """
     width, height = frame_size
     count = len(path)
@@ -265,6 +271,10 @@ def smooth_l1_corners(path, frame_size, proximity=L1_CORNER_PROXIMITY, *, target
     limits_right += [np.tile(high, count) + known, -(np.tile(low, count) + known)]
 
     bounds = [(None, None)] * positions + [(0, None)] * (helpers + positions)
+    if max_zoom is not None:
+        # Similarity corrections S P^-1 have log scale = log scale(S) - log scale(P).
+        reach = np.log1p(max_zoom) * radius
+        bounds[3 * count:4 * count] = [(value - reach, value + reach) for value in original[:, 3]]
     result = linprog(cost, A_ub=sparse.vstack(blocks).tocsr(), b_ub=np.concatenate(limits_right),
                      bounds=bounds, method="highs")
     if not result.success:
