@@ -49,7 +49,7 @@ METHODS = {
     "kalman_l1": {
         "label": "Kalman → L1 hybrid",
         "summary": "A light Kalman pass removes shake, then L1 splits the motion into still, steady, and easing "
-                   "pieces inside the crop. Best at pan starts and stops; plans the crop so no frame is shrunk.",
+                   "pieces inside the crop. Best at pan starts and stops; plans the crop, so frames are rarely shrunk.",
         "smooth": lambda path, valid, fps, size: smooth_kalman_l1(
             path, size, fps, SETTINGS["hybrid_process_noise"], SETTINGS["hybrid_proximity"]),
     },

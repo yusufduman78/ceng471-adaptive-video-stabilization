@@ -1,0 +1,6 @@
+{
+  "name": "ceng471-presentation",
+  "private": true,
+  "description": "Builds the CENG471 slide deck from outputs/presentation-media.",
+  "dependencies": { "pptxgenjs": "4.0.1" }
+}
