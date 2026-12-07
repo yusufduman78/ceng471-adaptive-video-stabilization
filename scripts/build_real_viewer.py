@@ -9,6 +9,11 @@ static: open it through any local web server, for example
     python scripts/build_real_viewer.py
     python -m http.server 8471 --directory outputs/real-viewer
 
+For the NUS subset:
+
+    python scripts/build_real_viewer.py --manifest data/nus_clips.csv --videos outputs/nus-results \
+        --measurements docs/nus/measurements.csv --output outputs/nus-viewer
+
 Requires ffmpeg with libx264 on PATH.
 """
 import argparse
@@ -45,9 +50,15 @@ def main():
     parser.add_argument("--videos", type=Path, default=Path("outputs/real-standard-metrics"))
     parser.add_argument("--measurements", type=Path, default=Path("docs/real-standard-metrics/measurements.csv"))
     parser.add_argument("--output", type=Path, default=Path("outputs/real-viewer"))
+    parser.add_argument("--manifest", type=Path, help="Plain CSV clip list (for example data/nus_clips.csv) "
+                        "instead of the project's real-clip manifests.")
     args = parser.parse_args()
 
-    manifest = {row["clip_id"]: row for path in MANIFESTS for row in load_manifest(path)}
+    if args.manifest:
+        manifest = {row["clip_id"]: {**row, "scenario": row.get("scenario") or row["category"]}
+                    for row in csv.DictReader(args.manifest.open())}
+    else:
+        manifest = {row["clip_id"]: row for path in MANIFESTS for row in load_manifest(path)}
     measured = {}
     for row in csv.DictReader(args.measurements.open()):
         measured.setdefault(row["clip_id"], {})[row["method"]] = row
@@ -64,7 +75,7 @@ def main():
             jobs.append((args.videos / clip_id / f"{method}.mp4", args.output / video))
             entry["methods"].append({
                 "key": method, "label": LABELS[method], "video": video.as_posix(),
-                "jitter": float(row["background_jitter_px_per_frame2"]), "coverage": float(row["tracking_coverage"]),
+                "jitter": float(row.get("background_jitter_px_per_frame2") or row["whole_frame_jitter_px_per_frame2"]), "coverage": float(row["tracking_coverage"]),
                 "stability": float(row["stability"]), "retained_area": float(row["retained_area"]),
                 "attenuated": int(row["attenuated_frames"]),
             })
