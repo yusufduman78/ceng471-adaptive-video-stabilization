@@ -92,7 +92,7 @@ The L1 path with crop constraints is Grundmann et al.'s idea, applied here with 
 
 ## Rehearsal checks
 
-- Start the web demo (`python -m webapp.server`, then open http://127.0.0.1:8472), pick the NUS running sample, press Stabilize, and show the side-by-side view, the motion chart, and the shrunk-frame count. Keep `outputs/course-demo/street` from `scripts/run_course_demo.py` as a backup.
+- Start the web demo (`python -m webapp.server`, then open http://127.0.0.1:8472), pick the NUS food court sample, press Stabilize, and show the side-by-side view, the motion chart, and the shrunk-frame count. Then run Kalman on the same clip for comparison. If asked about harder footage, the NUS running sample shows a case where much shake remains. Keep `outputs/course-demo/street` from `scripts/run_course_demo.py` as a backup.
 - Practice finding `track_correspondences` (motion.py), `smooth_kalman_l1` and `smooth_l1_corners` (l1_path.py), `constrain_corrections` and `warp_and_crop` (render.py), and explain one threshold from each.
 - Know which revision produced each number: component studies `e7680bd`, `bafdd2d`, `02e038d`, `d40d3d4`; first sealed openings `498f253` and `abcf5b7`; final re-measurement `2f3bf75`.
 - Keep the clip credits with every example. `walk_street` is Shakiness-QuAD v1 `Walking_4.mp4`, Dakkar et al. (2024), CC BY 4.0. The NUS clips come from Liu et al. (2013); no license is stated, so they are used only for this course evaluation.
