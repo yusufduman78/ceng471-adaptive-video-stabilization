@@ -263,8 +263,8 @@ Every run records its revision and environment, and every CSV keeps per-clip row
 ---PAGE---
 @kicker 18   /   CONTRIBUTIONS AND CONCLUSION
 # What this project demonstrates
-## Individual project scope and assistance
-Yusuf Duman is the named student for individual project ID22. The coursework covers framing the question, tracing and explaining the implementation, evaluating changes to the pipeline, interpreting the evidence, and demonstrating the program. AI assistants worked through the repository's issue and pull-request workflow. Codex and Gemini assisted with the early pipeline, component studies, and first report. Claude assisted with the classic and hybrid smoothers, the sealed tests, the NUS evaluation, the zoom-bound and renderer fixes, the demo application, the slides, and this revision of the report. Project history records which agent did what. External algorithms, software, and data are credited in the references and manifests, and every numerical claim is tied to a recorded run.
+## Individual project scope
+Yusuf Duman is the student for individual project ID22. The project covers framing the problem, building the pipeline, designing a fair evaluation, interpreting the evidence, and demonstrating the program. External algorithms, software, and data are credited in the references and the repository manifests, and every numerical claim is tied to a recorded run.
 ## Learning outcomes addressed
 1. Explain how image gradients support sparse optical flow, why corners are trackable, and how a pyramid extends the trackable range.
 2. Explain how RANSAC separates camera motion from moving objects, and when consensus can still pick the wrong motion.

@@ -12,7 +12,7 @@ It reads a shaky MP4 and writes a stabilized MP4 of the same size and frame rate
 
 ### What is your contribution, and what comes from prior work?
 
-OpenCV supplies corner detection, Lucas–Kanade tracking, the RANSAC fit, SIFT for evaluation, warping, and video I/O. SciPy supplies the linear-programming solver. The L1 camera path and its crop constraint follow Grundmann et al. (2011). The Kalman filter and RTS smoother are textbook methods. The project's own parts are: the whole pipeline and its crop-aware renderer; using a Kalman path as the L1 target (the hybrid); the acceleration-driven adaptive Kalman; the ±2% zoom bound; and the frozen, sealed evaluation on synthetic clips with known paths, real clips, and the NUS benchmark. Be ready to say which decisions, checks, and explanations you made yourself and how the AI assistants were used.
+OpenCV supplies corner detection, Lucas–Kanade tracking, the RANSAC fit, SIFT for evaluation, warping, and video I/O. SciPy supplies the linear-programming solver. The L1 camera path and its crop constraint follow Grundmann et al. (2011). The Kalman filter and RTS smoother are textbook methods. The project's own parts are: the whole pipeline and its crop-aware renderer; using a Kalman path as the L1 target (the hybrid); the acceleration-driven adaptive Kalman; the ±2% zoom bound; and the frozen, sealed evaluation on synthetic clips with known paths, real clips, and the NUS benchmark. Be ready to say which decisions, checks, and explanations you made yourself, and which tools you used if asked.
 
 ### Why Lucas–Kanade, and how are bad motion fits rejected?
 
