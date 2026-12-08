@@ -129,7 +129,7 @@ begin("Opening");
   text(s, "Adaptive Video Stabilization", LEFT, 0.98, CONTENT, 0.85, { fontSize: 46, bold: true, valign: "middle" });
   text(s, "Optical flow, RANSAC, and a Kalman → L1 camera path that plans its own crop", LEFT, 1.86, CONTENT, 0.45,
     { fontSize: 20, color: SOFT });
-  picture(s, "hero_walk.gif", LEFT + 0.1, 2.62, CONTENT - 0.2, 3.45, { alt: "Shaky input and stabilized output of a NUS walking clip, side by side" });
+  picture(s, "hero_walk.gif", LEFT + 0.1, 2.62, CONTENT - 0.2, 3.45, { alt: "Shaky input and stabilized output of a NUS street walking clip, side by side" });
   text(s, "Yusuf Duman", LEFT, 6.38, 5, 0.36, { fontSize: 18, bold: true });
   text(s, "Fall 2026–2027", LEFT, 6.72, 5, 0.3, { fontSize: 14, color: MUTED });
   text(s, "Left: input  ·  Right: stabilized (NUS dataset, Liu et al. 2013)", RIGHT - 6, 6.45, 6, 0.3,
@@ -248,7 +248,7 @@ begin("The smoother");
 // ------------------------------------------------------------------ 7. virtual camera
 {
   const s = slide("The crop is a virtual camera inside each frame");
-  picture(s, "virtual_camera.gif", LEFT + 0.1, 1.5, CONTENT - 0.2, 3.35, { alt: "Input frame with the moving crop window and the stabilized output" });
+  picture(s, "virtual_camera.gif", LEFT + 0.1, 1.5, CONTENT - 0.2, 3.35, { alt: "NUS zooming clip: input frame with the moving crop window, and the stabilized output with fixed reference lines" });
   const y = 5.2, cw = (CONTENT - 2 * 0.4) / 3;
   stat(s, LEFT, y, cw, "90%", "of the picture is kept, through one window shared by all frames.");
   stat(s, LEFT + cw + 0.4, y, cw, "W = S · P⁻¹", "the correction moves the window against the shake (S smooth, P measured).", AMBER, { bigSize: 32 });
@@ -260,13 +260,13 @@ begin("The smoother");
 // ------------------------------------------------------------------ 8. crop budget
 {
   const s = slide("Kalman asks for more room than the crop allows");
-  picture(s, "crop_budget.gif", LEFT + 0.1, 1.5, CONTENT - 0.2, 3.5, { alt: "Kalman's wished window leaving the frame next to the hybrid's window planned inside it" });
+  picture(s, "crop_budget.gif", LEFT + 0.1, 1.5, CONTENT - 0.2, 3.5, { alt: "Fixed output window with the corrected frame behind it: Kalman leaves gaps and must shrink, the hybrid always covers the window" });
   const y = 5.25, cw = (CONTENT - 2 * 0.4) / 3;
-  stat(s, LEFT, y, cw, "188 / 210", "frames where Kalman's correction had to be shrunk on this running clip, so shake returns.", CORAL);
+  stat(s, LEFT, y, cw, "109 / 247", "frames where Kalman's correction had to be shrunk on this walking clip, so shake returns.", CORAL);
   stat(s, LEFT + cw + 0.4, y, cw, "0", "shrunk frames for Kalman → L1 on the same clip: the window is planned inside.", AMBER);
   stat(s, LEFT + 2 * (cw + 0.4), y, cw, "96 vs 1", "shrunk frames per clip, Kalman vs hybrid, over 24 NUS clips.", PAPER);
   notes(s, "5:10–5:55 · 45 seconds",
-    "On genuinely shaky footage, here a NUS running clip, the window Kalman asks for often leaves the frame; it turns red. The renderer then has to shrink the correction, and the shake comes back on that frame. That happened on 188 of 210 frames. The hybrid's L1 step knows the frame boundary, so it plans a path whose window always fits. Across 24 NUS clips: about 96 shrunk frames per clip for Kalman, about one for the hybrid. This is the main mechanical reason for the results that follow.");
+    "Here the output window stays still and the corrected frame moves behind it. When the frame Kalman asks for does not cover the window, a gap appears, the border turns red, and the renderer has to shrink that correction, so the shake comes back on that frame. The bar underneath marks every shrunk frame in red. On this NUS walking clip that happened on 109 of 247 frames. The hybrid's L1 step knows the frame boundary, so its frame always covers the window and its bar stays clean. Across 24 NUS clips: about 96 shrunk frames per clip for Kalman, about one for the hybrid. This is the main mechanical reason for the results that follow.");
 }
 
 // ------------------------------------------------------------------ 9. protocol
@@ -319,7 +319,7 @@ begin("Evaluation");
 // ------------------------------------------------------------------ 11. NUS
 {
   const s = slide("On the NUS benchmark, the hybrid halves the shake");
-  picture(s, "compare_running.gif", LEFT + 0.1, 1.45, CONTENT - 0.2, 2.25, { alt: "NUS running clip: input, Kalman, and the hybrid side by side" });
+  picture(s, "compare_crowd.gif", LEFT + 0.1, 1.45, CONTENT - 0.2, 2.25, { alt: "NUS crowd clip in a food court: input, Kalman, and the hybrid side by side, with fixed reference lines" });
   const methods = ["Gaussian", "Kalman", "Adaptive Kalman", "L1 corners", "Kalman → L1"];
   s.addChart(p.ChartType.bar, [
     { name: "Classic smoothers", labels: methods, values: [82.5, 79.1, 71.8, 48.2, null] },
@@ -333,7 +333,7 @@ begin("Evaluation");
     ["Stability: Kalman slightly ahead", "0.210 vs 0.198. Kalman's leftover path is smoother; the hybrid leaves less jitter.", CORAL, 0.5],
   ], 8.1, 4.0, RIGHT - 8.1, { headSize: 16, bodySize: 14, gap: 0.18 });
   notes(s, "7:20–8:20 · 60 seconds",
-    "Now real, genuinely shaky footage: 24 clips from the NUS benchmark, four per category, chosen before looking at results. On this running clip you can see Kalman's output still jumps where its correction was shrunk; the hybrid is steadier. Across all clips the hybrid leaves a median of 47 percent of the input shake, against 79 for Kalman, at the same crop. Honest caveat: on the stability score from the NUS paper, Kalman is slightly ahead, 0.210 versus 0.198, because it leaves a smoother low-frequency path even though more jitter remains. On my own calmer clips, all methods were nearly equal, since there was little shake to remove.");
+    "Now real, genuinely shaky footage: 24 clips from the NUS benchmark, four per category, chosen before looking at results. On this food-court clip, watch the picture against the thin fixed lines: the input jumps, Kalman still jumps on the many frames where its correction was shrunk, and the hybrid stays put. Here Kalman leaves 62 percent of the shake and the hybrid 30. I chose this clip because the difference is easy to see; it is one of the better cases, and the chart shows all 24. Across all clips the hybrid leaves a median of 47 percent of the input shake, against 79 for Kalman, at the same crop. Honest caveat: on the stability score from the NUS paper, Kalman is slightly ahead, 0.210 versus 0.198, because it leaves a smoother low-frequency path even though more jitter remains. On my own calmer clips, all methods were nearly equal, since there was little shake to remove.");
 }
 
 // ------------------------------------------------------------------ 12. honesty
@@ -381,7 +381,7 @@ begin("Evaluation");
 begin("Demo and conclusion");
 {
   const s = slide("Live demo: upload a video and compare");
-  picture(s, "demo_app.png", LEFT + 0.1, 1.5, 7.6, 5.0, { align: "left", alt: "The demo web app after stabilizing a NUS running clip" });
+  picture(s, "demo_app.png", LEFT + 0.1, 1.5, 7.6, 5.0, { align: "left", alt: "The demo web app after stabilizing a NUS crowd clip" });
   points(s, [
     ["Choose a clip", "Drop your own video or pick a NUS sample.", AMBER, 0.42],
     ["Pick the smoother", "Hybrid by default; any baseline for comparison.", AMBER, 0.42],
@@ -392,7 +392,7 @@ begin("Demo and conclusion");
   text(s, "python -m webapp.server\n→ http://127.0.0.1:8472", 8.85, 5.8, RIGHT - 9.05, 0.56,
     { fontSize: 12, fontFace: "Courier New", color: SOFT, valign: "middle" });
   notes(s, "9:45–10:45 · 60 seconds",
-    "Live demo. Start the server beforehand from the project folder. Pick the NUS running sample, keep the hybrid, press Stabilize; it takes a few seconds. Play side by side, then switch to wipe and drag across a railing edge. Point at the cards: shake reduction and how many frames had to be shrunk. Then run Kalman on the same clip and switch between the two runs at the top right. If anything fails, the GIFs on the previous slides show the same comparison.");
+    "Live demo. Start the server beforehand from the project folder. Pick the NUS food court sample, keep the hybrid, press Stabilize; it takes a few seconds. Play side by side, then switch to wipe and drag across a railing edge. Point at the cards: shake reduction and how many frames had to be shrunk. Then run Kalman on the same clip and switch between the two runs at the top right. If anything fails, the GIFs on the previous slides show the same comparison.");
 }
 
 // ------------------------------------------------------------------ 15. conclusion

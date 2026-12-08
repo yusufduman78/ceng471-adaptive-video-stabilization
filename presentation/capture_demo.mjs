@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const target = process.argv[2] || "outputs/presentation-media/demo_app.png";
-const sample = process.argv[3] || "nus_running_0";
+const sample = process.argv[3] || "nus_crowd_1";
 const app = "http://127.0.0.1:8472/";
 const port = 9333;
 const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [

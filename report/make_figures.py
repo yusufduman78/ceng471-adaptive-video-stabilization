@@ -35,7 +35,7 @@ plt.rcParams.update({"font.family": "Arial", "font.size": 10, "axes.edgecolor": 
 
 
 def stills():
-    for name in ("ransac_inliers", "flow_arrows", "virtual_camera", "crop_budget", "compare_running", "zoom_fix",
+    for name in ("ransac_inliers", "flow_arrows", "virtual_camera", "crop_budget", "compare_crowd", "zoom_fix",
                  "path_smoothing", "demo_app"):
         source = MEDIA / f"{name}.png"
         with Image.open(source) as image:

@@ -29,6 +29,8 @@ STORE = ROOT / "outputs" / "webapp"
 MAX_UPLOAD_BYTES = 600 * 1024 * 1024
 ID = re.compile(r"^[0-9a-f]{12}$")
 SAMPLES = {
+    "nus_crowd_1": ("NUS food court", "NUS benchmark: crowd, strong shake", "outputs/nus-clips/nus_crowd_1.mp4"),
+    "nus_regular_0": ("NUS building", "NUS benchmark: handheld walk past a building", "outputs/nus-clips/nus_regular_0.mp4"),
     "nus_running_0": ("NUS running", "NUS benchmark: running, strong shake", "outputs/nus-clips/nus_running_0.mp4"),
     "nus_regular_2": ("NUS walk", "NUS benchmark: regular handheld walk", "outputs/nus-clips/nus_regular_2.mp4"),
     "nus_zooming_0": ("NUS zoom", "NUS benchmark: shaky zooming", "outputs/nus-clips/nus_zooming_0.mp4"),

@@ -29,8 +29,11 @@ from stabilizer.render import _center_crop, constrain_corrections, warp_and_crop
 from stabilizer.trajectory import compose_path, correction_matrices, similarity_matrices  # noqa: E402
 
 STREET = ROOT / "outputs/followup-clips/walk_street.mp4"
-WALK = ROOT / "outputs/nus-clips/nus_regular_2.mp4"
-RUN = ROOT / "outputs/nus-clips/nus_running_3.mp4"
+TREES = ROOT / "outputs/nus-clips/nus_zooming_0.mp4"        # trees and buildings, clear shake
+RUN = ROOT / "outputs/nus-clips/nus_running_3.mp4"          # where the zoom loophole was found
+CROWD = ROOT / "outputs/nus-clips/nus_crowd_1.mp4"         # strong shake, straight lines
+BUILDING = ROOT / "outputs/nus-clips/nus_regular_0.mp4"    # Kalman shrinks many frames here
+STREET_NUS = ROOT / "outputs/nus-clips/nus_regular_1.mp4"  # calm street walk with visible jitter
 MINIMUM_AREA = 0.90
 
 # Slide palette (BGR for OpenCV, RGB hex for matplotlib).
@@ -96,6 +99,18 @@ def write_gif(frames, target, fps=30, width=None, colors=96, step=2):
     if process.wait():
         raise RuntimeError(f"ffmpeg failed for {target}")
     print(f"{target.name}: {len(frames)} frames, {target.stat().st_size / 1e6:.1f} MB", flush=True)
+
+
+def reference_lines(frame, color=WHITE):
+    """Fixed thin lines over a panel: shake shows as the picture moving under them."""
+    out = frame.copy()
+    height, width = frame.shape[:2]
+    overlay = out.copy()
+    for y in (height // 4, height // 2, 3 * height // 4):
+        cv2.line(overlay, (0, y), (width - 1, y), color, 1, cv2.LINE_AA)
+    for x in (width // 4, width // 2, 3 * width // 4):
+        cv2.line(overlay, (x, 0), (x, height - 1), color, 1, cv2.LINE_AA)
+    return cv2.addWeighted(overlay, 0.55, out, 0.45, 0)
 
 
 def save_still(frame, target):
@@ -185,14 +200,15 @@ def stabilize(frames, method, **options):
 
 
 def virtual_camera(out):
-    frames = read_frames(WALK, count=120)
+    frames = read_frames(TREES, start=0, count=120)
     height, width = frames[0].shape[:2]
     corners = crop_corners(width, height)
     _, applied, crop, _ = stabilize(frames, "kalman_l1")
     panels = []
     for frame, correction in zip(frames, applied):
         left = label(draw_window(frame, window_polygon(correction, corners), AMBER), "Input + virtual camera window")
-        right = label(warp_and_crop(frame, correction, crop), "Output: what the window sees", color=AMBER)
+        right = label(reference_lines(warp_and_crop(frame, correction, crop)), "Output: what the window sees",
+                      color=AMBER)
         panels.append(np.hstack([left, np.full((height, 8, 3), INK, np.uint8), right]))
     write_gif(panels, out / "virtual_camera.gif", fps=30, width=800)
     save_still(panels[60], out / "virtual_camera.png")
@@ -201,51 +217,92 @@ def virtual_camera(out):
 # ---------------------------------------------------------------------------
 # 4. Crop budget: Kalman's wish leaves the frame, the hybrid plans inside it
 # ---------------------------------------------------------------------------
+def frame_behind_window(frame, correction, crop, margin, accent, title, note):
+    """The output window stays fixed; the corrected frame moves behind it.
+
+    Wherever the moved frame does not cover the window, the window would show
+    empty pixels. Those gaps are painted coral: that is why a correction has to be
+    shrunk on that frame.
+    """
+    height, width = frame.shape[:2]
+    shift = np.array([[1, 0, margin], [0, 1, margin], [0, 0, 1.0]])
+    size = (width + 2 * margin, height + 2 * margin)
+    matrix = (shift @ correction)[:2]
+    moved = cv2.warpAffine(frame, matrix, size, flags=cv2.INTER_LINEAR, borderValue=INK)
+    covered = cv2.warpAffine(np.full((height, width), 255, np.uint8), matrix, size, flags=cv2.INTER_NEAREST) > 0
+    left, top, right, bottom = (int(v) for v in crop)
+    window = np.zeros(covered.shape, bool)
+    window[top + margin:bottom + margin, left + margin:right + margin] = True
+    outside = ~window
+    moved[outside] = (moved[outside] * 0.4 + np.array(INK) * 0.6).astype(np.uint8)
+    gap = window & ~covered
+    moved[gap] = CORAL
+    has_gap = bool(gap.any())
+    edge = CORAL if has_gap else accent
+    cv2.rectangle(moved, (left + margin, top + margin), (right + margin - 1, bottom + margin - 1), edge, 3, cv2.LINE_AA)
+    moved = label(moved, title + ("  -  GAP: must be shrunk" if has_gap else ""), color=edge)
+    return label(moved, note, "bl", size=15), has_gap
+
+
+def timeline(shrunk, current, width, margin, accent):
+    """One tick per frame: coral where the correction had to be shrunk."""
+    strip = np.full((44, width, 3), INK, np.uint8)
+    span = width - 2 * margin
+    for index, bad in enumerate(shrunk):
+        x0 = margin + int(index * span / len(shrunk))
+        x1 = margin + int((index + 1) * span / len(shrunk)) - 1
+        colour = CORAL if bad else tuple(int(c * 0.55) for c in accent)
+        cv2.rectangle(strip, (x0, 14), (max(x0, x1), 36), colour, -1)
+    x = margin + int((current + 0.5) * span / len(shrunk))
+    cv2.line(strip, (x, 6), (x, 42), WHITE, 3, cv2.LINE_AA)
+    return strip
+
+
 def crop_budget(out):
-    frames = read_frames(RUN, count=120)
+    frames = read_frames(BUILDING, start=90, count=120)
     height, width = frames[0].shape[:2]
-    corners = crop_corners(width, height)
     kalman_wanted, _, _, kalman_strengths = stabilize(frames, "kalman")
     _, hybrid_applied, _, hybrid_strengths = stabilize(frames, "kalman_l1")
+    left, top, right, bottom = _center_crop(width, height, np.sqrt(MINIMUM_AREA))
+    crop = (left, top, right, bottom)
     kalman_shrunk, hybrid_shrunk = int(np.sum(kalman_strengths < 1)), int(np.sum(hybrid_strengths < 1))
+    margin = 46
     panels = []
     for index, frame in enumerate(frames):
-        wish = window_polygon(kalman_wanted[index], corners)
-        fits = kalman_strengths[index] == 1
-        canvas = cv2.copyMakeBorder(frame, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=INK)
-        left = draw_window(canvas, wish + 40, TEAL if fits else CORAL, dim=False, thickness=3)
-        cv2.rectangle(left, (40, 40), (40 + width - 1, 40 + height - 1), WHITE, 1, cv2.LINE_AA)
-        left = label(left, "Kalman: wished window" + ("" if fits else "  -> leaves the frame, shrunk"),
-                     color=TEAL if fits else CORAL)
-        left = label(left, f"shrunk in this excerpt: {kalman_shrunk} of {len(frames)} frames", "bl", size=15)
-        right = draw_window(canvas, window_polygon(hybrid_applied[index], corners) + 40, AMBER, dim=False, thickness=3)
-        cv2.rectangle(right, (40, 40), (40 + width - 1, 40 + height - 1), WHITE, 1, cv2.LINE_AA)
-        right = label(label(right, "Kalman -> L1: window planned inside the frame", color=AMBER),
-                      f"shrunk in this excerpt: {hybrid_shrunk} of {len(frames)} frames", "bl", size=15)
-        panels.append(np.hstack([left, np.full((left.shape[0], 8, 3), INK, np.uint8), right]))
+        kalman, _ = frame_behind_window(frame, kalman_wanted[index], crop, margin, TEAL, "Kalman's wish",
+                                        f"red ticks below = shrunk frames: {kalman_shrunk} of {len(frames)}")
+        hybrid, _ = frame_behind_window(frame, hybrid_applied[index], crop, margin, AMBER,
+                                        "Kalman -> L1: always covers the window",
+                                        f"red ticks below = shrunk frames: {hybrid_shrunk} of {len(frames)}")
+        kalman = np.vstack([kalman, timeline(kalman_strengths < 1, index, kalman.shape[1], margin, TEAL)])
+        hybrid = np.vstack([hybrid, timeline(hybrid_strengths < 1, index, hybrid.shape[1], margin, AMBER)])
+        panels.append(np.hstack([kalman, np.full((kalman.shape[0], 8, 3), INK, np.uint8), hybrid]))
     first = int(np.argmin(kalman_strengths))                # open on a shrunk frame (PDF shows frame one)
-    write_gif(panels[first:] + panels[:first], out / "crop_budget.gif", fps=30, width=880)
-    save_still(panels[70], out / "crop_budget.png")
+    write_gif(panels[first:] + panels[:first], out / "crop_budget.gif", fps=30, width=900)
+    save_still(panels[first], out / "crop_budget.png")
 
 
 # ---------------------------------------------------------------------------
 # 5. Side-by-side outputs, and a two-panel hero for the cover
 # ---------------------------------------------------------------------------
 def outputs(out):
-    for name, source, methods, count in (
-        ("compare_running", RUN, [("Input", None), ("Kalman", "kalman"), ("Kalman -> L1 (ours)", "kalman_l1")], 150),
-        ("hero_walk", WALK, [("Input", None), ("Stabilized", "kalman_l1")], 150),
+    # Shake left is the recorded whole-frame jitter relative to the input (docs/zoom-bound/nus).
+    for name, source, start, methods in (
+        ("compare_crowd", CROWD, 140, [("Input", None, ""), ("Kalman", "kalman", "shake left 62%"),
+                                       ("Kalman -> L1 (ours)", "kalman_l1", "shake left 30%")]),
+        ("hero_walk", STREET_NUS, 20, [("Input", None, ""), ("Stabilized", "kalman_l1", "shake left 19%")]),
     ):
-        frames = read_frames(source, count=count)
+        frames = read_frames(source, start=start, count=150)
         height, width = frames[0].shape[:2]
         columns = []
-        for title, method in methods:
+        for title, method, note in methods:
             if method is None:
-                columns.append([label(frame, title, color=CORAL) for frame in frames])
+                columns.append([label(reference_lines(frame), title, color=CORAL) for frame in frames])
                 continue
             _, applied, crop, _ = stabilize(frames, method)
             colour = AMBER if "L1" in title or title == "Stabilized" else TEAL
-            columns.append([label(warp_and_crop(frame, correction, crop), title, color=colour)
+            columns.append([label(label(reference_lines(warp_and_crop(frame, correction, crop)), title, color=colour),
+                                  note, "bl", color=colour, size=15)
                             for frame, correction in zip(frames, applied)])
         gap = np.full((height, 8, 3), INK, np.uint8)
         panels = [np.hstack(sum(([column[i], gap] for column in columns), [])[:-1]) for i in range(len(frames))]

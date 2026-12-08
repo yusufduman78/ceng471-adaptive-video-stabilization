@@ -67,7 +67,7 @@ A five-stage pipeline carries one coordinate convention from point correspondenc
 Let T(t) map points of frame t−1 to frame t, in homogeneous column vectors. The path A(t) = T(t) A(t−1) maps first-frame coordinates forward, with A(0) the identity. Let S(t) be the smoothed path in the same convention. The correction that moves frame t to its desired pose is
 @code C(t) = S(t) A(t)^(-1), so that C(t) A(t) = S(t).
 Multiplication order matters: a landmark at A(t)p in the input must land at S(t)p in the output. Rendering applies C(t). The crop test applies its inverse to the four corners of the output window, which gives the source pixels the window reads. In the slides this is written W = S · P^-1.
-@figure docs/figures/virtual_camera.jpg | 150 | Figure 1. The output is a fixed window (90% of the area) that the correction moves against the shake. Left: input frame with the window it reads. Right: what the window shows. NUS walking clip [10, 14].
+@figure docs/figures/virtual_camera.jpg | 150 | Figure 1. The output is a fixed window (90% of the area) that the correction moves against the shake. Left: input frame with the window it reads. Right: what the window shows, with fixed reference lines. NUS zooming clip [10, 14].
 ---PAGE---
 @kicker 04   /   MOTION ESTIMATION
 # Which points move with the camera?
@@ -138,8 +138,8 @@ The hybrid grid covered q from 25 to 4000 and λ from 1 to 5; small λ let the p
 @kicker 09   /   CROP AND RENDERING
 # One window for all frames
 Each correction maps the output window to a quadrilateral in the source frame. The renderer proposes one centered window with the input's aspect ratio and the minimum area, 90%. The inverse of each correction maps the window's corners into the source; if they are inside, the whole window is, because an affine image of a rectangle is convex. If not, a binary search weakens that correction toward the identity until it fits ("shrunk frame"). A second search picks the largest common window that all applied corrections support.
-@figure docs/figures/crop_budget.jpg | 175 | Figure 4. NUS running clip, 120-frame excerpt. Left: the window Kalman asks for leaves the frame (coral) and must be shrunk; shake returns on those frames. Right: the hybrid's window is planned inside the frame.
-This is where the smoothers differ most on real footage. Kalman, Gaussian, and the window rules do not know the frame boundary, so on strong shake their correction is shrunk on many frames. On the full NUS running clip above, Kalman's correction was shrunk on 188 of 210 frames and the hybrid's on none. Across 24 NUS clips the means were about 96 frames per clip for Kalman and one for the hybrid.
+@figure docs/figures/crop_budget.jpg | 175 | Figure 4. NUS walking clip, 120-frame excerpt. The output window stays fixed and the corrected frame moves behind it. Left: where Kalman's frame leaves a gap in the window, the border turns coral and the correction must be shrunk; the bar marks those frames. Right: the hybrid's frame always covers the window.
+This is where the smoothers differ most on real footage. Kalman, Gaussian, and the window rules do not know the frame boundary, so on strong shake their correction is shrunk on many frames. On the full NUS walking clip above, Kalman's correction was shrunk on 109 of 247 frames and the hybrid's on none. Across 24 NUS clips the means were about 96 frames per clip for Kalman and one for the hybrid.
 ## Rendering in one pass
 The renderer first warped each frame and then resized the cropped window back to full size. Both steps used bilinear interpolation, so every pixel was interpolated twice. The crop-and-resize step is now composed into the warp as one affine map, and each frame is sampled once with an 8×8 Lanczos kernel. On a NUS walking clip, the Laplacian variance (a sharpness measure) of the output rose from 129 to 312 against 386 for the input. The remaining loss comes from the roughly 5% enlargement that any 90% crop requires. Earlier studies keep the two-pass renderer so that their recorded numbers still reproduce.
 ---PAGE---
@@ -205,7 +205,7 @@ The adaptive Kalman, tested once on batch 2, had the lowest whole-clip error (0.
 @kicker 14   /   REAL FOOTAGE AND NUS
 # On genuinely shaky footage the hybrid halves the shake
 On the 14 own real clips the methods were hard to separate. Most clips are calm, gimbal-like walks with little shake to remove. The median jitter left was about 92% of the input for every smoother. The street walk was the clearest real case: Kalman and the hybrid both nearly halved its jitter (0.664 → 0.343 and 0.354 px/frame²). The L1-based methods kept more picture (cropping 0.987 vs 0.985 for Kalman) and shrank under one frame per clip against about 13 for Kalman.
-@figure docs/figures/compare_running.jpg | 120 | Figure 6. NUS running clip: input, Kalman, and the hybrid, same frame.
+@figure docs/figures/compare_crowd.jpg | 120 | Figure 6. NUS crowd clip, same frame: input, Kalman (62% of the input jitter left), and the hybrid (30%). Chosen because the difference is easy to see; Table 6 covers all 24 clips.
 @caption Table 6. NUS subset, mean over 24 clips. Shake left is the per-clip median of whole-frame jitter relative to the input.
 @table
 | Method | Stability ↑ | Jitter (px/f²) ↓ | Shake left ↓ | Cropping ↑ | Shrunk frames |
@@ -250,7 +250,7 @@ The advantage became smaller, but it is now obtained at the same crop as the oth
 Measured runs used Python 3.9.6, NumPy 2.0.2, OpenCV 4.12.0, and SciPy 1.13.1 on macOS (Apple M5); FFmpeg prepares footage and encodes the demo output. `stabilize.py` offers every smoother through one registry, `stabilizer/methods.py`.
 @code python stabilize.py input.mp4 --output stable.mp4 --mode kalman-l1
 @code python -m webapp.server        # then open http://127.0.0.1:8472
-@figure docs/figures/demo_app.jpg | 135 | Figure 9. The demo web application after stabilizing a NUS running clip. It shows side-by-side, wipe, and stabilized-only views, frame stepping, motion charts, shake reduction, kept area, and shrunk frames.
+@figure docs/figures/demo_app.jpg | 135 | Figure 9. The demo web application after stabilizing a NUS crowd clip. It shows side-by-side, wipe, and stabilized-only views, frame stepping, motion charts, shake reduction, kept area, and shrunk frames.
 @table
 | Evidence | Revision and record |
 | Component studies (LK/ORB, geometry, crop, direction persistence) | bafdd2d, e7680bd, 02e038d, d40d3d4 · docs/matcher-study, geometric-study, end-to-end, direction-persistence |
