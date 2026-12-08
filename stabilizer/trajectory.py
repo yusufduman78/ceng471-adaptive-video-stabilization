@@ -43,7 +43,34 @@ def smooth_fixed(path, radius):
     return similarity_matrices(_centered_mean(path_parameters(path), radius))
 
 
-def smooth_adaptive(path, short_radius, long_radius, trend_radius, frame_size, fps, valid_steps=None):
+def smooth_constant(path, short_radius, long_radius, short_weight=0.30):
+    """Blend the two fixed-radius smoothers with one weight for the entire path."""
+    short = path_parameters(smooth_fixed(path, short_radius))
+    long = path_parameters(smooth_fixed(path, long_radius))
+    return similarity_matrices(long + short_weight * (short - long))
+
+
+def _direction_persistence(velocities, valid_steps, radius):
+    """Measure net displacement divided by distance traveled over reliable steps."""
+    masked = np.where(valid_steps[:, None], velocities, 0.0)
+    displacement = np.vstack([np.zeros(velocities.shape[1]), np.cumsum(masked, axis=0)])
+    distance = np.r_[0.0, np.cumsum(np.linalg.norm(masked, axis=1))]
+    counts = np.r_[0, np.cumsum(valid_steps)]
+    frames = np.arange(len(velocities) + 1)
+    spans = np.minimum(radius, np.minimum(frames, len(velocities) - frames))
+    left, right = frames - spans, frames + spans
+    enough_context = spans >= max(2, (radius + 1) // 2)
+    minimum = np.maximum(2, (spans + 1) // 2)
+    supported = enough_context & (counts[frames] - counts[left] >= minimum)
+    supported &= counts[right] - counts[frames] >= minimum
+    traveled = distance[right] - distance[left]
+    net = np.linalg.norm(displacement[right] - displacement[left], axis=1)
+    ratios = np.divide(net, traveled, out=np.zeros(len(frames)), where=supported & (traveled > 0))
+    return np.clip(ratios, 0, 1), supported
+
+
+def smooth_adaptive(path, short_radius, long_radius, trend_radius, frame_size, fps, valid_steps=None,
+                    *, direction_radius=None):
     """Favor a shorter window near a change in velocity supported by both sides."""
     parameters = path_parameters(path)
     width, height = frame_size
@@ -81,9 +108,16 @@ def smooth_adaptive(path, short_radius, long_radius, trend_radius, frame_size, f
     # Ignore tiny velocity differences in a way that scales with image size and fps.
     noise_floor = 0.012 * diagonal / fps
     weight = transition / (transition + fluctuation + noise_floor)
+    direction_signals = {}
+    if direction_radius is not None:
+        persistence, direction_supported = _direction_persistence(velocities, valid_steps, direction_radius)
+        weight *= persistence
+        direction_signals = {"direction_persistence": persistence, "direction_supported": direction_supported}
     weight_radius = min(short_radius // 2, len(path) - 1)
     weight = np.clip(_centered_mean(weight[:, None], weight_radius)[:, 0], 0, 1)
     weight[~supported] = 0
+    if direction_radius is not None:
+        weight[~direction_supported] = 0
     short = _centered_mean(parameters, min(short_radius, len(path) - 1))
     long = _centered_mean(parameters, min(long_radius, len(path) - 1))
     smoothed = long + weight[:, None] * (short - long)
@@ -94,6 +128,7 @@ def smooth_adaptive(path, short_radius, long_radius, trend_radius, frame_size, f
         "transition_px_per_frame": transition,
         "supported_frames": supported,
         "noise_floor_px_per_frame": noise_floor,
+        **direction_signals,
     }
 
 

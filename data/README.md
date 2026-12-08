@@ -12,6 +12,8 @@ python scripts/prepare_dataset.py --manifest data/clips.csv
 
 Use `--synthetic-only` to generate and verify only the procedural clips, or `--split dev` / `--split held_out` to prepare one split. Generated MP4s and JSON ground-truth files are written under `outputs/` and raw downloads are cached under `data/raw/` (both git-ignored).
 
+For [the follow-up real split](followup_real_clips.csv), preparation verifies the raw download hash and records the source, trim, and output hash beside each new MP4 in a `.source.json` file. Keep that file with the prepared video. The benchmarks also recognize the exact prepared bytes recorded in the original real smoothing run. If a prepared file fails validation, rerun preparation for that manifest with `--force`.
+
 ## Synthetic camera trajectories (`generate_fixture.py`)
 
 All synthetic clips render a procedural 320 × 240 textured scene at 24 fps (`--frames`, default 96 for `dev` and 120 for `held_out`). Each run writes an MP4 and an adjacent JSON file storing `intended_path`, `noisy_path`, `seed`, `scenario`, and `shake_scale`. Setting `--shake-scale 0` produces zero-shake clips where `noisy_path == intended_path` for metric sanity checks.

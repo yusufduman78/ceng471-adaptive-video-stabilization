@@ -14,6 +14,8 @@ These notes support the report's Related Work and Methodology rationale. All thr
 
 **Implementation reference.** Use the [OpenCV optical flow documentation](https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html) for the Lucas–Kanade API and cite it where the report explains feature tracking.
 
+**Correspondence alternative.** Rublee, Rabaud, Konolige, and Bradski (ICCV 2011) combine an oriented FAST detector with rotated BRIEF for descriptor matching. Their work motivates a descriptor-based alternative for finding the same scene point again when successive frames are separated by substantial image motion. The project tests that hypothesis against LK by keeping the similarity fit and the stabilization steps fixed. [ORB paper](https://ieeexplore.ieee.org/document/6126544/) · [Project experiment](motion-matcher-study.md)
+
 ## Notes to capture for each paper
 
 1. Full citation and specific section, page, figure, or table supporting the note.

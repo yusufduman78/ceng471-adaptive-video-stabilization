@@ -21,7 +21,22 @@ def _fits(inverses, crop, width, height):
     )
 
 
-def constrain_corrections(corrections, width, height, minimum_area):
+def similarity_interpolator(transform):
+    """Return a function that attenuates a similarity correction toward identity."""
+    angle = math.atan2(transform[1, 0], transform[0, 0])
+    log_scale = math.log(math.hypot(transform[0, 0], transform[1, 0]))
+
+    def interpolate(strength):
+        scale = math.exp(strength * log_scale)
+        cosine = scale * math.cos(strength * angle)
+        sine = scale * math.sin(strength * angle)
+        x, y = strength * transform[:2, 2]
+        return np.array([[cosine, -sine, x], [sine, cosine, y], [0, 0, 1]])
+
+    return interpolate
+
+
+def constrain_corrections(corrections, width, height, minimum_area, *, interpolator=similarity_interpolator):
     """Fit a common centered crop, shrinking individual corrections when necessary."""
     budget_crop = _center_crop(width, height, math.sqrt(minimum_area))
     applied = corrections.copy()
@@ -29,19 +44,12 @@ def constrain_corrections(corrections, width, height, minimum_area):
     identity = np.eye(3)
 
     for index in np.flatnonzero(~_fits(np.linalg.inv(applied), budget_crop, width, height)):
-        # Interpolate the rotation and scale continuously toward identity.
-        transform = corrections[index]
-        angle = math.atan2(transform[1, 0], transform[0, 0])
-        log_scale = math.log(math.hypot(transform[0, 0], transform[1, 0]))
+        interpolate = interpolator(corrections[index])
         low, high = 0.0, 1.0
         applied[index] = identity
         for _ in range(20):
             strength = (low + high) / 2
-            scale = math.exp(strength * log_scale)
-            cosine = scale * math.cos(strength * angle)
-            sine = scale * math.sin(strength * angle)
-            x, y = strength * transform[:2, 2]
-            candidate = np.array([[cosine, -sine, x], [sine, cosine, y], [0, 0, 1]])
+            candidate = interpolate(strength)
             if _fits(np.linalg.inv(candidate), budget_crop, width, height):
                 low = strength
                 applied[index] = candidate
@@ -65,8 +73,32 @@ def constrain_corrections(corrections, width, height, minimum_area):
     return applied, crop, strengths
 
 
-def warp_and_crop(frame, correction, crop):
-    height, width = frame.shape[:2]
-    warped = cv2.warpAffine(frame, correction[:2], (width, height))
+def crop_to_frame(crop, width, height):
+    """The affine map that takes the crop rectangle to the full output frame.
+
+    It uses the same pixel-center convention as cv2.resize, so composing it with
+    a correction gives the same geometry as warping, cropping, and resizing.
+    """
     left, top, right, bottom = crop
-    return cv2.resize(warped[top:bottom, left:right], (width, height))
+    scale_x, scale_y = width / (right - left), height / (bottom - top)
+    return np.array([[scale_x, 0.0, (0.5 - left) * scale_x - 0.5],
+                     [0.0, scale_y, (0.5 - top) * scale_y - 0.5],
+                     [0.0, 0.0, 1.0]])
+
+
+def warp_and_crop(frame, correction, crop, *, two_pass=False):
+    """Apply the correction and the crop in one resampling step.
+
+    Warping and then resizing the crop interpolates every pixel twice, and two
+    bilinear passes blur fine detail visibly. One Lanczos pass keeps most of it.
+    `two_pass=True` keeps the earlier warp-then-resize renderer, which produced
+    the results recorded before the single-pass change.
+    """
+    height, width = frame.shape[:2]
+    if two_pass:
+        left, top, right, bottom = crop
+        warped = cv2.warpAffine(frame, correction[:2], (width, height))
+        return cv2.resize(warped[top:bottom, left:right], (width, height))
+    combined = crop_to_frame(crop, width, height) @ correction
+    return cv2.warpAffine(frame, combined[:2], (width, height), flags=cv2.INTER_LANCZOS4,
+                          borderMode=cv2.BORDER_REPLICATE)

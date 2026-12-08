@@ -1,4 +1,4 @@
-"""Stabilize a short single-shot MP4 with fixed or adaptive smoothing."""
+"""Stabilize a short single-shot MP4 with any of the project's camera-path smoothers."""
 import argparse
 import json
 import math
@@ -9,9 +9,10 @@ from tempfile import NamedTemporaryFile
 import cv2
 import numpy as np
 
+from stabilizer.methods import smooth_path
 from stabilizer.motion import estimate_motion
 from stabilizer.render import constrain_corrections, warp_and_crop
-from stabilizer.trajectory import compose_path, correction_matrices, smooth_adaptive, smooth_fixed
+from stabilizer.trajectory import compose_path, correction_matrices, smooth_adaptive, smooth_constant, smooth_fixed
 
 
 def scan_video(source):
@@ -55,6 +56,13 @@ def stage_output(stack, target):
 
 
 def write_video(source, output, comparison, width, height, fps, corrections, crop):
+    source = Path(source)
+    for target in (output, comparison):
+        if target is None:
+            continue
+        target = Path(target)
+        if target.resolve() == source.resolve() or (target.exists() and source.exists() and target.samefile(source)):
+            raise ValueError("Use distinct paths for the source video and output.")
     with ExitStack() as resources:
         capture = cv2.VideoCapture(str(source))
         resources.callback(capture.release)
@@ -80,22 +88,41 @@ def write_video(source, output, comparison, width, height, fps, corrections, cro
                 comparison_writer.write(np.concatenate([frame, stabilized], axis=1))
 
 
+REGISTRY_MODES = {"kalman-l1": "kalman_l1", "adaptive-kalman": "adaptive_kalman", "kalman": "kalman",
+                  "l1": "l1", "gaussian": "gaussian"}
+
+
 def stabilize(args):
     width, height, fps, original, invalid = scan_video(args.input)
     radius = min(round(args.radius_seconds * fps), len(original) - 1)
     diagnostics_settings = {}
-    if args.mode == "adaptive":
+    if args.mode != "fixed":
         short_radius = min(round(args.short_radius_seconds * fps), len(original) - 1)
+        diagnostics_settings["short_radius_frames"] = short_radius
+    if args.mode in REGISTRY_MODES:
+        valid_steps = np.ones(len(original) - 1, dtype=bool)
+        valid_steps[np.asarray(invalid, dtype=int) - 1] = False
+        smoothed = smooth_path(REGISTRY_MODES[args.mode], original, valid_steps, fps, (width, height))
+        diagnostics_settings["method"] = REGISTRY_MODES[args.mode]
+    elif args.mode == "constant":
+        smoothed = smooth_constant(original, short_radius, radius)
+        diagnostics_settings["short_window_weight"] = 0.30
+    elif args.mode in ("adaptive", "adaptive-persistence"):
         trend_radius = max(2, round(args.trend_radius_seconds * fps))
         valid_steps = np.ones(len(original) - 1, dtype=bool)
         valid_steps[np.asarray(invalid, dtype=int) - 1] = False
+        direction_radius = None
+        if args.mode == "adaptive-persistence":
+            direction_radius = max(2, round(args.direction_radius_seconds * fps))
+            diagnostics_settings["direction_radius_frames"] = direction_radius
         smoothed, signals = smooth_adaptive(
-            original, short_radius, radius, trend_radius, (width, height), fps, valid_steps
+            original, short_radius, radius, trend_radius, (width, height), fps, valid_steps,
+            direction_radius=direction_radius,
         )
-        diagnostics_settings = {
-            "short_radius_frames": short_radius, "trend_radius_frames": trend_radius,
+        diagnostics_settings.update({
+            "trend_radius_frames": trend_radius,
             "adaptive": {name: np.asarray(values).tolist() for name, values in signals.items()},
-        }
+        })
     else:
         smoothed = smooth_fixed(original, radius)
     corrections = correction_matrices(original, smoothed)
@@ -134,16 +161,19 @@ def stabilize(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
-    parser.add_argument("--mode", choices=["fixed", "adaptive"], default="fixed")
+    parser.add_argument("--mode", choices=["fixed", "constant", "adaptive", "adaptive-persistence", *REGISTRY_MODES],
+                        default="fixed")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--comparison", type=Path, help="Optional side-by-side MP4.")
     parser.add_argument("--diagnostics", type=Path, help="Optional JSON with per-frame transforms.")
     parser.add_argument("--radius-seconds", type=float, default=0.25,
                         help="Fixed radius or adaptive long radius (default 0.25).")
     parser.add_argument("--short-radius-seconds", type=float, default=0.125,
-                        help="Adaptive short smoothing radius (default 0.125).")
+                        help="Short smoothing radius for blended modes (default 0.125).")
     parser.add_argument("--trend-radius-seconds", type=float, default=0.25,
                         help="Adaptive velocity context per side (default 0.25).")
+    parser.add_argument("--direction-radius-seconds", type=float, default=0.65,
+                        help="Direction persistence context per side (default 0.65).")
     parser.add_argument("--min-retained-area", type=float, default=0.90)
     args = parser.parse_args()
     video_paths = [args.input, args.output, args.comparison]
@@ -158,11 +188,15 @@ def main():
         parser.error("Minimum retained area must be in (0, 1].")
     if not math.isfinite(args.radius_seconds) or args.radius_seconds < 0:
         parser.error("Smoothing radius must be finite and nonnegative.")
-    if args.mode == "adaptive":
+    if args.mode in ("constant", "adaptive", "adaptive-persistence"):
         if not 0 <= args.short_radius_seconds <= args.radius_seconds:
-            parser.error("Adaptive short radius must be between zero and the long radius.")
+            parser.error("Short radius must be between zero and the long radius.")
+    if args.mode in ("adaptive", "adaptive-persistence"):
         if not math.isfinite(args.trend_radius_seconds) or args.trend_radius_seconds <= 0:
             parser.error("Adaptive trend radius must be positive and finite.")
+    if args.mode == "adaptive-persistence":
+        if not math.isfinite(args.direction_radius_seconds) or args.direction_radius_seconds < args.trend_radius_seconds:
+            parser.error("Direction radius must be finite and at least as long as the trend radius.")
     try:
         summary = stabilize(args)
     except (ValueError, OSError, OverflowError, cv2.error, np.linalg.LinAlgError) as error:

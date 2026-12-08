@@ -1,0 +1,432 @@
+{
+ "revision": "c8f72b04dca7062d58d691bd1a4799e58a4c8dc8",
+ "python": "3.9.6",
+ "opencv": "4.12.0",
+ "numpy": "2.0.2",
+ "scipy": "1.13.1",
+ "settings": {
+  "constant_weight": 0.3,
+  "gaussian_sigma_seconds": 0.22916666666666666,
+  "kalman_process_noise": 25.1,
+  "l1_corner_proximity": 5.0,
+  "hybrid_process_noise": 250.0,
+  "hybrid_proximity": 3.0,
+  "adaptive_kalman": {
+   "calm": 3.0,
+   "moving": 100.0,
+   "acceleration_px": 0.02
+  },
+  "crop_floor": 0.9
+ },
+ "clips": [
+  "nus_regular_0",
+  "nus_regular_1",
+  "nus_regular_2",
+  "nus_regular_3",
+  "nus_running_0",
+  "nus_running_1",
+  "nus_running_2",
+  "nus_running_3",
+  "nus_crowd_0",
+  "nus_crowd_1",
+  "nus_crowd_2",
+  "nus_crowd_3",
+  "nus_parallax_0",
+  "nus_parallax_1",
+  "nus_parallax_2",
+  "nus_parallax_3",
+  "nus_quickrotation_0",
+  "nus_quickrotation_1",
+  "nus_quickrotation_2",
+  "nus_quickrotation_3",
+  "nus_zooming_0",
+  "nus_zooming_1",
+  "nus_zooming_2",
+  "nus_zooming_3"
+ ],
+ "means": {
+  "original": {
+   "stability": 0.1147,
+   "stability_x": 0.3871,
+   "stability_y": 0.1941,
+   "stability_rotation": 0.1499,
+   "cropping": 1.0,
+   "distortion": 0.9992,
+   "whole_frame_jitter_px_per_frame2": 5.9507,
+   "retained_area": 1.0,
+   "attenuated_frames": 0.0
+  },
+  "fixed": {
+   "stability": 0.199,
+   "stability_x": 0.5042,
+   "stability_y": 0.3329,
+   "stability_rotation": 0.2392,
+   "cropping": 0.9511,
+   "distortion": 0.9981,
+   "whole_frame_jitter_px_per_frame2": 5.2416,
+   "retained_area": 0.9053,
+   "attenuated_frames": 86.125
+  },
+  "constant": {
+   "stability": 0.1924,
+   "stability_x": 0.4972,
+   "stability_y": 0.3301,
+   "stability_rotation": 0.2347,
+   "cropping": 0.9517,
+   "distortion": 0.9985,
+   "whole_frame_jitter_px_per_frame2": 5.0842,
+   "retained_area": 0.9063,
+   "attenuated_frames": 70.8333
+  },
+  "adaptive": {
+   "stability": 0.1865,
+   "stability_x": 0.4879,
+   "stability_y": 0.3245,
+   "stability_rotation": 0.2274,
+   "cropping": 0.9525,
+   "distortion": 0.9984,
+   "whole_frame_jitter_px_per_frame2": 5.0233,
+   "retained_area": 0.9076,
+   "attenuated_frames": 59.4167
+  },
+  "gaussian": {
+   "stability": 0.1981,
+   "stability_x": 0.5165,
+   "stability_y": 0.3348,
+   "stability_rotation": 0.2365,
+   "cropping": 0.9495,
+   "distortion": 0.9984,
+   "whole_frame_jitter_px_per_frame2": 5.2721,
+   "retained_area": 0.9025,
+   "attenuated_frames": 101.5
+  },
+  "kalman": {
+   "stability": 0.2113,
+   "stability_x": 0.5262,
+   "stability_y": 0.3502,
+   "stability_rotation": 0.252,
+   "cropping": 0.9506,
+   "distortion": 0.9985,
+   "whole_frame_jitter_px_per_frame2": 5.2124,
+   "retained_area": 0.9044,
+   "attenuated_frames": 95.5417
+  },
+  "adaptive_kalman": {
+   "stability": 0.2069,
+   "stability_x": 0.5072,
+   "stability_y": 0.3501,
+   "stability_rotation": 0.2495,
+   "cropping": 0.9523,
+   "distortion": 0.9985,
+   "whole_frame_jitter_px_per_frame2": 5.0039,
+   "retained_area": 0.9073,
+   "attenuated_frames": 68.8333
+  },
+  "l1_corners": {
+   "stability": 0.1928,
+   "stability_x": 0.4862,
+   "stability_y": 0.309,
+   "stability_rotation": 0.2399,
+   "cropping": 0.9471,
+   "distortion": 0.9982,
+   "whole_frame_jitter_px_per_frame2": 4.6773,
+   "retained_area": 0.9075,
+   "attenuated_frames": 0.5417
+  },
+  "kalman_l1": {
+   "stability": 0.2114,
+   "stability_x": 0.5198,
+   "stability_y": 0.3472,
+   "stability_rotation": 0.2616,
+   "cropping": 0.9391,
+   "distortion": 0.9982,
+   "whole_frame_jitter_px_per_frame2": 4.5792,
+   "retained_area": 0.907,
+   "attenuated_frames": 1.0833
+  }
+ },
+ "by_category": {
+  "Crowd": {
+   "original": {
+    "stability": 0.1135,
+    "whole_frame_jitter_px_per_frame2": 3.937,
+    "retained_area": 1.0
+   },
+   "fixed": {
+    "stability": 0.1963,
+    "whole_frame_jitter_px_per_frame2": 2.9998,
+    "retained_area": 0.9117
+   },
+   "constant": {
+    "stability": 0.1742,
+    "whole_frame_jitter_px_per_frame2": 2.7873,
+    "retained_area": 0.9145
+   },
+   "adaptive": {
+    "stability": 0.1547,
+    "whole_frame_jitter_px_per_frame2": 2.7327,
+    "retained_area": 0.9142
+   },
+   "gaussian": {
+    "stability": 0.1692,
+    "whole_frame_jitter_px_per_frame2": 3.0671,
+    "retained_area": 0.9025
+   },
+   "kalman": {
+    "stability": 0.1921,
+    "whole_frame_jitter_px_per_frame2": 2.9823,
+    "retained_area": 0.9088
+   },
+   "adaptive_kalman": {
+    "stability": 0.2085,
+    "whole_frame_jitter_px_per_frame2": 2.8568,
+    "retained_area": 0.9167
+   },
+   "l1_corners": {
+    "stability": 0.1815,
+    "whole_frame_jitter_px_per_frame2": 2.5325,
+    "retained_area": 0.9174
+   },
+   "kalman_l1": {
+    "stability": 0.1931,
+    "whole_frame_jitter_px_per_frame2": 2.5032,
+    "retained_area": 0.9174
+   }
+  },
+  "Parallax": {
+   "original": {
+    "stability": 0.1311,
+    "whole_frame_jitter_px_per_frame2": 3.5895,
+    "retained_area": 1.0
+   },
+   "fixed": {
+    "stability": 0.2115,
+    "whole_frame_jitter_px_per_frame2": 3.7138,
+    "retained_area": 0.9025
+   },
+   "constant": {
+    "stability": 0.2174,
+    "whole_frame_jitter_px_per_frame2": 3.6853,
+    "retained_area": 0.9025
+   },
+   "adaptive": {
+    "stability": 0.2109,
+    "whole_frame_jitter_px_per_frame2": 3.748,
+    "retained_area": 0.9025
+   },
+   "gaussian": {
+    "stability": 0.2231,
+    "whole_frame_jitter_px_per_frame2": 3.6636,
+    "retained_area": 0.9025
+   },
+   "kalman": {
+    "stability": 0.2241,
+    "whole_frame_jitter_px_per_frame2": 3.6736,
+    "retained_area": 0.9025
+   },
+   "adaptive_kalman": {
+    "stability": 0.2343,
+    "whole_frame_jitter_px_per_frame2": 3.6356,
+    "retained_area": 0.9025
+   },
+   "l1_corners": {
+    "stability": 0.2289,
+    "whole_frame_jitter_px_per_frame2": 3.6364,
+    "retained_area": 0.9025
+   },
+   "kalman_l1": {
+    "stability": 0.2338,
+    "whole_frame_jitter_px_per_frame2": 3.6316,
+    "retained_area": 0.9025
+   }
+  },
+  "QuickRotation": {
+   "original": {
+    "stability": 0.3067,
+    "whole_frame_jitter_px_per_frame2": 9.566,
+    "retained_area": 1.0
+   },
+   "fixed": {
+    "stability": 0.411,
+    "whole_frame_jitter_px_per_frame2": 10.4318,
+    "retained_area": 0.9025
+   },
+   "constant": {
+    "stability": 0.3986,
+    "whole_frame_jitter_px_per_frame2": 10.4108,
+    "retained_area": 0.9025
+   },
+   "adaptive": {
+    "stability": 0.4098,
+    "whole_frame_jitter_px_per_frame2": 10.354,
+    "retained_area": 0.9025
+   },
+   "gaussian": {
+    "stability": 0.3872,
+    "whole_frame_jitter_px_per_frame2": 10.506,
+    "retained_area": 0.9025
+   },
+   "kalman": {
+    "stability": 0.4188,
+    "whole_frame_jitter_px_per_frame2": 10.4008,
+    "retained_area": 0.9025
+   },
+   "adaptive_kalman": {
+    "stability": 0.4128,
+    "whole_frame_jitter_px_per_frame2": 10.1963,
+    "retained_area": 0.9025
+   },
+   "l1_corners": {
+    "stability": 0.3994,
+    "whole_frame_jitter_px_per_frame2": 12.1667,
+    "retained_area": 0.9025
+   },
+   "kalman_l1": {
+    "stability": 0.4106,
+    "whole_frame_jitter_px_per_frame2": 12.3304,
+    "retained_area": 0.9025
+   }
+  },
+  "Regular": {
+   "original": {
+    "stability": 0.0391,
+    "whole_frame_jitter_px_per_frame2": 2.6136,
+    "retained_area": 1.0
+   },
+   "fixed": {
+    "stability": 0.1482,
+    "whole_frame_jitter_px_per_frame2": 1.2655,
+    "retained_area": 0.9025
+   },
+   "constant": {
+    "stability": 0.1415,
+    "whole_frame_jitter_px_per_frame2": 1.0395,
+    "retained_area": 0.9025
+   },
+   "adaptive": {
+    "stability": 0.1233,
+    "whole_frame_jitter_px_per_frame2": 0.9002,
+    "retained_area": 0.9081
+   },
+   "gaussian": {
+    "stability": 0.184,
+    "whole_frame_jitter_px_per_frame2": 1.4173,
+    "retained_area": 0.9025
+   },
+   "kalman": {
+    "stability": 0.2043,
+    "whole_frame_jitter_px_per_frame2": 1.4175,
+    "retained_area": 0.9025
+   },
+   "adaptive_kalman": {
+    "stability": 0.1554,
+    "whole_frame_jitter_px_per_frame2": 1.0965,
+    "retained_area": 0.9053
+   },
+   "l1_corners": {
+    "stability": 0.1144,
+    "whole_frame_jitter_px_per_frame2": 0.6552,
+    "retained_area": 0.9025
+   },
+   "kalman_l1": {
+    "stability": 0.1503,
+    "whole_frame_jitter_px_per_frame2": 0.5884,
+    "retained_area": 0.9025
+   }
+  },
+  "Running": {
+   "original": {
+    "stability": 0.0153,
+    "whole_frame_jitter_px_per_frame2": 12.9177,
+    "retained_area": 1.0
+   },
+   "fixed": {
+    "stability": 0.0247,
+    "whole_frame_jitter_px_per_frame2": 11.6025,
+    "retained_area": 0.9025
+   },
+   "constant": {
+    "stability": 0.0258,
+    "whole_frame_jitter_px_per_frame2": 11.3237,
+    "retained_area": 0.9025
+   },
+   "adaptive": {
+    "stability": 0.0255,
+    "whole_frame_jitter_px_per_frame2": 11.2191,
+    "retained_area": 0.9025
+   },
+   "gaussian": {
+    "stability": 0.0227,
+    "whole_frame_jitter_px_per_frame2": 11.4202,
+    "retained_area": 0.9025
+   },
+   "kalman": {
+    "stability": 0.0232,
+    "whole_frame_jitter_px_per_frame2": 11.3791,
+    "retained_area": 0.9025
+   },
+   "adaptive_kalman": {
+    "stability": 0.0253,
+    "whole_frame_jitter_px_per_frame2": 11.1121,
+    "retained_area": 0.9025
+   },
+   "l1_corners": {
+    "stability": 0.0412,
+    "whole_frame_jitter_px_per_frame2": 8.344,
+    "retained_area": 0.9025
+   },
+   "kalman_l1": {
+    "stability": 0.0793,
+    "whole_frame_jitter_px_per_frame2": 7.7444,
+    "retained_area": 0.9025
+   }
+  },
+  "Zooming": {
+   "original": {
+    "stability": 0.0823,
+    "whole_frame_jitter_px_per_frame2": 3.0805,
+    "retained_area": 1.0
+   },
+   "fixed": {
+    "stability": 0.2025,
+    "whole_frame_jitter_px_per_frame2": 1.4364,
+    "retained_area": 0.9102
+   },
+   "constant": {
+    "stability": 0.197,
+    "whole_frame_jitter_px_per_frame2": 1.2589,
+    "retained_area": 0.9131
+   },
+   "adaptive": {
+    "stability": 0.1948,
+    "whole_frame_jitter_px_per_frame2": 1.1861,
+    "retained_area": 0.916
+   },
+   "gaussian": {
+    "stability": 0.2026,
+    "whole_frame_jitter_px_per_frame2": 1.5582,
+    "retained_area": 0.9025
+   },
+   "kalman": {
+    "stability": 0.2051,
+    "whole_frame_jitter_px_per_frame2": 1.421,
+    "retained_area": 0.9074
+   },
+   "adaptive_kalman": {
+    "stability": 0.2052,
+    "whole_frame_jitter_px_per_frame2": 1.126,
+    "retained_area": 0.9145
+   },
+   "l1_corners": {
+    "stability": 0.1916,
+    "whole_frame_jitter_px_per_frame2": 0.7289,
+    "retained_area": 0.9177
+   },
+   "kalman_l1": {
+    "stability": 0.2014,
+    "whole_frame_jitter_px_per_frame2": 0.6774,
+    "retained_area": 0.9145
+   }
+  }
+ }
+}

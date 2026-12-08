@@ -1,0 +1,100 @@
+{
+ "revision": "498f253fe41390dfcabfe7feb959ce2db322cbdc",
+ "python": "3.9.6",
+ "opencv": "4.12.0",
+ "numpy": "2.0.2",
+ "scipy": "1.13.1",
+ "crop_floor": 0.9,
+ "settings": {
+  "calibration_revision": "e2502630d308b27195b068991012a20a7c628fa6",
+  "constant_weight": 0.3,
+  "gaussian_sigma_frames": 5.5,
+  "kalman_process_noise": 25.1,
+  "l1_corner_proximity": 5.0,
+  "hybrid_process_noise": 250.0,
+  "hybrid_proximity": 3.0
+ },
+ "cases": [
+  "fresh_00_stationary",
+  "fresh_01_steady_pan",
+  "fresh_02_abrupt_pan",
+  "fresh_03_gradual_pan",
+  "fresh_04_roll_zoom",
+  "fresh_05_stationary",
+  "fresh_06_steady_pan",
+  "fresh_07_abrupt_pan",
+  "fresh_08_gradual_pan",
+  "fresh_09_roll_zoom",
+  "fresh_10_stationary",
+  "fresh_11_steady_pan",
+  "fresh_12_abrupt_pan",
+  "fresh_13_gradual_pan",
+  "fresh_14_roll_zoom",
+  "fresh_15_stationary",
+  "fresh_16_steady_pan",
+  "fresh_17_abrupt_pan",
+  "fresh_18_gradual_pan",
+  "fresh_19_roll_zoom"
+ ],
+ "mean_target_rms_px": {
+  "original": {
+   "full": 3.3469,
+   "transitions": 3.0312
+  },
+  "fixed_long": {
+   "full": 0.4178,
+   "transitions": 0.4328
+  },
+  "constant": {
+   "full": 0.3429,
+   "transitions": 0.2884
+  },
+  "adaptive": {
+   "full": 0.4344,
+   "transitions": 0.3357
+  },
+  "gaussian": {
+   "full": 0.2119,
+   "transitions": 0.3322
+  },
+  "kalman": {
+   "full": 0.144,
+   "transitions": 0.1887
+  },
+  "l1": {
+   "full": 0.3329,
+   "transitions": 0.3637
+  },
+  "l1_corners": {
+   "full": 0.2879,
+   "transitions": 0.3281
+  },
+  "kalman_l1": {
+   "full": 0.1468,
+   "transitions": 0.1281
+  }
+ },
+ "kalman_l1_beats_kalman_clips": 11,
+ "best_method_per_clip": {
+  "fresh_00_stationary": "gaussian",
+  "fresh_01_steady_pan": "kalman",
+  "fresh_02_abrupt_pan": "kalman_l1",
+  "fresh_03_gradual_pan": "kalman_l1",
+  "fresh_04_roll_zoom": "kalman_l1",
+  "fresh_05_stationary": "kalman",
+  "fresh_06_steady_pan": "kalman",
+  "fresh_07_abrupt_pan": "kalman_l1",
+  "fresh_08_gradual_pan": "kalman_l1",
+  "fresh_09_roll_zoom": "kalman_l1",
+  "fresh_10_stationary": "gaussian",
+  "fresh_11_steady_pan": "kalman",
+  "fresh_12_abrupt_pan": "kalman_l1",
+  "fresh_13_gradual_pan": "kalman_l1",
+  "fresh_14_roll_zoom": "kalman_l1",
+  "fresh_15_stationary": "kalman",
+  "fresh_16_steady_pan": "kalman",
+  "fresh_17_abrupt_pan": "kalman",
+  "fresh_18_gradual_pan": "kalman_l1",
+  "fresh_19_roll_zoom": "kalman_l1"
+ }
+}

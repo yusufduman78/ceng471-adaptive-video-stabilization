@@ -4,68 +4,93 @@ CENG471 Introduction to Image Processing · Fall 2026–2027
 
 Yusuf Duman · Individual project · ID22
 
-## Objective
+This offline stabilizer removes camera shake from handheld video and keeps intended motion such as pans, starts, and stops. It tracks Shi–Tomasi corners with pyramidal Lucas–Kanade optical flow and fits one similarity transform per frame pair with RANSAC. It chains these into a camera path, smooths the path, and renders every frame through one shared crop that keeps at least 90% of the picture.
 
-Reduce unwanted camera shake in handheld videos while preserving intentional motion such as panning. The planned Python and OpenCV application will take a video file and produce a stabilized video, along with a side-by-side comparison and evaluation metrics.
+The default smoother is a **Kalman → L1 hybrid**. A light Kalman (Rauch–Tung–Striebel) pass proposes a smooth target. An L1-optimal linear program then fits still, constant-speed, and easing segments close to that target. The program also constrains the crop window to stay inside every frame and bounds the correction zoom to ±2%.
 
-Track implementation decisions, commits, and experimental evidence in the [project tracker](https://github.com/yusufduman78/ceng471-adaptive-video-stabilization/issues/1).
+## Quick start
 
-## Where to start
-
-The first milestone is a command-line tool that takes a short MP4 and produces a stabilized MP4 and a side-by-side comparison. Start with a fixed-window moving average so the adaptive method has a baseline that uses the same motion estimates, warping, and crop policy. Project documentation, command help, report, and slides will be written in English.
-
-| Target | Milestone | Completion evidence |
-| --- | --- | --- |
-| December 2 | Fixed-window baseline | Stabilized and side-by-side MP4s from a short synthetic clip. |
-| December 7 | Adaptive smoothing | Both modes run on identical inputs, with a deterministic check on a synthetic pan with shake. |
-| December 11 | Evaluation | Comparison table, trajectory plots, representative frames, and documented failure cases. |
-| December 15 | Report and demo rehearsal | Draft PDF, slides, and a live run from the documented setup. |
-| December 16 | Final package | Verified runnable submission and a recorded Git revision. |
-
-See the [implementation plan](docs/superpowers/plans/2026-11-27-video-stabilization.md) for commands, checks, and experiment design.
-
-## Run fixed and adaptive stabilization
-
-Use Python 3.9–3.13. Input is a short, single-shot, constant-frame-rate MP4 with even dimensions. The tool produces silent MP4s and preserves the input frame rate and frame size in the stabilized output.
+Use Python 3.9–3.13 and FFmpeg with libx264 on `PATH`.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
-python generate_fixture.py outputs/synthetic-pan.mp4
-python stabilize.py outputs/synthetic-pan.mp4 --output outputs/fixed.mp4 \
-  --comparison outputs/fixed-comparison.mp4 --diagnostics outputs/fixed.json
-python stabilize.py outputs/synthetic-pan.mp4 --mode adaptive --output outputs/adaptive.mp4 \
-  --comparison outputs/adaptive-comparison.mp4 --diagnostics outputs/adaptive.json
+python -m pip install -r requirements.txt pytest
+python -m pytest -q                      # 93 tests
+python -m webapp.server                  # demo at http://127.0.0.1:8472
 ```
 
-The comparison shows the input on the left and the stabilized output on the right. Both modes use a 90% minimum retained image area by default. The fixed smoother uses a radius of 0.25 seconds. The adaptive smoother can blend that with a 0.125-second radius when the motion changes. A common centered crop within each run keeps its framing consistent. The diagnostics record the motion path, applied corrections, and adaptive decisions. See the [adaptive method and development results](docs/adaptive-smoothing.md).
+The demo page takes an uploaded clip or one of the bundled samples. It compares the original with the stabilized result side by side, with a wipe view, frame by frame, or on motion charts. It also reports shake reduction, kept area, and shrunk frames. The samples are read from `outputs/nus-clips/` and `outputs/followup-clips/` when those clips are present.
 
-Install `pytest==8.4.2` and run `python -m pytest -q` to verify the baseline.
+The command-line tool writes one stabilized file:
 
-## Proposed method
+```sh
+python stabilize.py input.mp4 --output stable.mp4 --mode kalman-l1 \
+  --comparison side-by-side.mp4 --diagnostics run.json
+```
 
-1. Detect trackable features and use Lucas–Kanade optical flow to match them across consecutive frames.
-2. Estimate global motion with a robust partial affine transform and accumulate the frame-to-frame motion to obtain a camera trajectory.
-3. Implement a fixed-window smoothing baseline. Compare it with an adaptive variant that adjusts smoothing strength based on sustained motion and short-term jitter.
-4. Compute the correction from the original and smoothed trajectories, warp the frames, and attenuate the corrections as needed to meet the same minimum retained image area in both modes, and record the actual crop.
+| `--mode` | Smoother |
+| --- | --- |
+| `kalman-l1` | Kalman → L1 hybrid (final method) |
+| `adaptive-kalman` | Kalman whose process noise rises when the camera accelerates |
+| `kalman` | Constant-velocity Kalman with an RTS backward pass |
+| `l1` | Corner-constrained L1 optimal path |
+| `gaussian` | Gaussian-weighted path |
+| `fixed`, `constant`, `adaptive`, `adaptive-persistence` | Earlier moving-average rules, kept for the recorded studies (`fixed` is the default so that older commands reproduce) |
 
-## Evaluation plan
+The frozen settings live in [stabilizer/methods.py](stabilizer/methods.py). `tests/test_methods.py` checks them against the calibration records.
 
-Compare the input, fixed-window baseline, and adaptive variant on the same clips. Include stationary handheld shots, deliberate pans, walking footage, and clips with motion blur or moving foreground objects. Use synthetic clips with known camera motion to evaluate how much intended motion is retained.
+## Results
 
-Record a residual jitter metric, retained image area, and processing time per frame. Log clip sources and licenses, frame ranges, and settings so the comparisons can be reproduced.
+All settings were chosen on 19 development clips, then frozen and pushed before each test set was opened.
+
+| Test | Kalman | Kalman → L1 hybrid |
+| --- | --- | --- |
+| Sealed synthetic batch 1, transition-window error (20 clips) | 0.189 px | 0.128 px |
+| Sealed synthetic batch 2, transition-window error (20 clips) | 0.252 px | 0.163 px |
+| NUS benchmark, median shake left (24 clips) | 79% | 47% |
+| NUS cropping score | 0.951 | 0.950 |
+| NUS shrunk frames per clip | about 96 | about 1 |
+
+The hybrid is weaker on long steady pans, quick rotations, and scenes with strong parallax. The [zoom-bound record](docs/zoom-bound/README.md) explains a loophole found in self-review and the full re-measurement after fixing it. The report gives every result with its revision.
+
+## Repository layout
+
+| Path | Content |
+| --- | --- |
+| `stabilizer/` | Motion estimation, path smoothers, L1 program, crop and renderer, metrics |
+| `stabilize.py` | Command-line entry point |
+| `webapp/` | Local demo web app |
+| `scripts/` | Study runners, data preparation, viewers |
+| `tests/` | Unit and regression tests |
+| `data/` | Clip manifests with sources, licenses, and hashes |
+| `docs/` | Study write-ups and recorded measurements (CSV and JSON with revisions) |
+| `report/` | Report manuscript, renderer, figure generator, defense notes |
+| `presentation/` | Slide deck generator and the script that renders its GIFs |
+
+## Report and slides
+
+```sh
+python presentation/make_media.py                 # GIFs from the real pipeline
+node presentation/build_slides.js                 # needs `npm install` in presentation/
+python report/make_figures.py                     # needs matplotlib
+python report/render_report.py --repo . --output outputs/report/CENG471-Report.pdf   # needs reportlab
+```
+
+## Studies
+
+- [Held-out evaluation](docs/results.md) of the first fixed and adaptive smoothers
+- [Motion correspondence](docs/motion-matcher-study.md): pyramidal LK and ORB
+- [Geometric models](docs/geometric-model-study.md): translation, similarity, and affine
+- [End-to-end pipeline and crop sensitivity](docs/end-to-end-study.md)
+- [Direction persistence](docs/direction-persistence-study.md)
+- Classic smoothers, the hybrid, and the adaptive Kalman: [calibration and sealed tests](docs/hybrid/), [second sealed batch](docs/adaptive-kalman/), [NUS](docs/nus/), [re-measurement after the zoom bound](docs/zoom-bound/README.md)
+- [Literature review](docs/literature-review.md)
+
+## Data
+
+The synthetic clips are generated by `generate_fixture.py` and the study scripts. Real clips come from Shakiness-QuAD v1 (CC BY 4.0) and Wikimedia Commons. The NUS clips come from the NUS stabilization data set of Liu et al. (2013), via the copy linked from the NNDVS project; no license is stated, so they are used only for course evaluation. The manifests in `data/` record sources, licenses, and SHA-256 hashes. Raw downloads go to `data/raw/` and generated files go to `outputs/`, and git ignores both.
 
 ## Course submission
 
-**Deadline:** December 17, 2026.
-
-- [ ] Technical report as a PDF of at least 15 pages. Analyze related work, explain the algorithms and their parameters, document the dataset, and interpret the measured results and limitations.
-- [ ] Runnable source code, dependency and execution instructions, and datasets or links needed to reproduce the experiments.
-- [ ] Presentation slides, at least 10 minutes of face-to-face presentation, a 5-minute Q&A, and a live application demo that shows the input, intermediate stages, and output.
-- [ ] Cite external sources and identify any reused or adapted code. Document individual contributions and learning outcomes. Provide the repository link and an identifiable submission revision.
-- [ ] Be prepared to explain the algorithms, code, dependencies, datasets, and results. The course guidelines assign a grade of zero when a student cannot demonstrate sufficient technical understanding.
-
-## Related work
-
-The [literature review notes](docs/literature-review.md) track the starting papers, questions to investigate, and how the evidence informs the baseline, adaptive method, and experiments.
+**Deadline:** December 17, 2026. Report PDF (22 pages), slides with speaker notes (about 11 minutes), runnable source, and a live demo.

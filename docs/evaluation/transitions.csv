@@ -1,0 +1,16 @@
+clip_id,event,first_frame,last_frame,mode,grid_rms_error_px
+syn_alternating_pan_eval,speed_change,24,36,original,3.7729830915485287
+syn_alternating_pan_eval,speed_change,24,36,fixed,0.4763825677819714
+syn_alternating_pan_eval,speed_change,24,36,adaptive,0.3837962275225356
+syn_alternating_pan_eval,speed_change,54,66,original,3.7729830915485314
+syn_alternating_pan_eval,speed_change,54,66,fixed,0.4774493136594925
+syn_alternating_pan_eval,speed_change,54,66,adaptive,0.38517008097585337
+syn_alternating_pan_eval,speed_change,84,96,original,3.7729830915485234
+syn_alternating_pan_eval,speed_change,84,96,fixed,0.480275479490363
+syn_alternating_pan_eval,speed_change,84,96,adaptive,0.3881410474363003
+syn_pan_start_stop_eval,pan_start,24,36,original,4.636140012284323
+syn_pan_start_stop_eval,pan_start,24,36,fixed,0.5151248126834321
+syn_pan_start_stop_eval,pan_start,24,36,adaptive,0.43759356256010934
+syn_pan_start_stop_eval,pan_stop,84,96,original,4.6361400122843195
+syn_pan_start_stop_eval,pan_stop,84,96,fixed,0.5272689397262108
+syn_pan_start_stop_eval,pan_stop,84,96,adaptive,0.4538676248513874
