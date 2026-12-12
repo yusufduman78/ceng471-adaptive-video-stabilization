@@ -43,6 +43,8 @@ TEAL = (181, 198, 60)         # agrees with the camera
 CORAL = (75, 83, 229)         # shake / rejected
 WHITE = (247, 245, 242)
 FONT = "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+# Light slide theme for the matplotlib plot (the video GIFs keep dark labels over footage).
+PLOT_PAPER, PLOT_CORAL, PLOT_TEAL, PLOT_ORANGE = "#fbfaf7", "#d1453b", "#1a8c7e", "#d9730d"
 
 
 def bgr_hex(color):
@@ -360,23 +362,23 @@ def path_plot(out):
     plt.rcParams.update({"font.family": "Arial", "font.size": 13})
     images = []
     figure, axis = plt.subplots(figsize=(9.6, 4.2), dpi=100)
-    figure.patch.set_facecolor(bgr_hex(INK))
+    figure.patch.set_facecolor(PLOT_PAPER)
     reveal = [count] * 25 + list(range(4, count + 1, 3)) + [count] * 25   # full plot first, for the PDF
     for shown in reveal:
         axis.clear()
-        axis.set_facecolor(bgr_hex(INK))
+        axis.set_facecolor(PLOT_PAPER)
         for spine in axis.spines.values():
-            spine.set_color("#3a4652")
-        axis.tick_params(colors="#9fb0c0")
+            spine.set_color("#c9d0d8")
+        axis.tick_params(colors="#5b6672")
         axis.set_xlim(0, count)
         axis.set_ylim(raw.min() - 8, raw.max() + 8)
-        axis.set_xlabel("frame", color="#9fb0c0")
-        axis.set_ylabel("horizontal position (px)", color="#9fb0c0")
-        axis.plot(frames[:shown], raw[:shown], color=bgr_hex(CORAL), lw=1.4, label="measured (shake + intent)")
-        axis.plot(frames[:shown], truth[:shown], color="#f2f5f7", lw=1.4, ls="--", label="intended pan")
-        axis.plot(frames[:shown], series["kalman"][:shown], color=bgr_hex(TEAL), lw=2.2, label="Kalman")
-        axis.plot(frames[:shown], series["kalman_l1"][:shown], color=bgr_hex(AMBER), lw=2.6, label="Kalman -> L1")
-        legend = axis.legend(loc="upper left", frameon=False, labelcolor="#e8edf2", fontsize=12)
+        axis.set_xlabel("frame", color="#5b6672")
+        axis.set_ylabel("horizontal position (px)", color="#5b6672")
+        axis.plot(frames[:shown], raw[:shown], color=PLOT_CORAL, lw=1.4, label="measured (shake + intent)")
+        axis.plot(frames[:shown], truth[:shown], color="#16212e", lw=1.4, ls="--", label="intended pan")
+        axis.plot(frames[:shown], series["kalman"][:shown], color=PLOT_TEAL, lw=2.2, label="Kalman")
+        axis.plot(frames[:shown], series["kalman_l1"][:shown], color=PLOT_ORANGE, lw=2.6, label="Kalman -> L1")
+        legend = axis.legend(loc="upper left", frameon=False, labelcolor="#16212e", fontsize=12)
         legend.set_zorder(5)
         figure.tight_layout()
         figure.canvas.draw()
