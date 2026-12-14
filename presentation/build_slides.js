@@ -1,9 +1,11 @@
 /* CENG471 slide deck: light "lab notebook" theme, animated GIFs of the real pipeline,
- * related work, design decisions with their evidence, and backup slides for questions.
+ * related work, design decisions with their evidence. Backup slides for questions go to a
+ * separate deck next to the talk deck (<name>-Backup.pptx), so the talk itself holds no extra slides.
  *
  * Usage (from the repository root, after presentation/make_media.py and capture_demo.mjs):
  *   cd presentation && npm install && cd ..
  *   node presentation/build_slides.js [outputs/presentation-media] [outputs/presentation/CENG471-Slides.pptx]
+ * writes CENG471-Slides.pptx (the talk) and CENG471-Slides-Backup.pptx (backup slides) side by side.
  *
  * Numbers on the slides come from docs/zoom-bound/ (re-measured at 2f3bf75), the synthetic
  * sealed batches in docs/zoom-bound/fresh*_holdout.json, and the component studies cited in
@@ -16,6 +18,7 @@ const JSZip = require(require.resolve("jszip", { paths: [require.resolve("pptxge
 
 const media = path.resolve(process.argv[2] || "outputs/presentation-media");
 const output = path.resolve(process.argv[3] || "outputs/presentation/CENG471-Slides.pptx");
+const backupOutput = output.replace(/\.pptx$/i, "") + "-Backup.pptx";
 
 // Palette: warm paper, navy ink, orange = our method, teal = Kalman / agrees with the camera, coral = shake.
 const PAPER = "FBFAF7", WHITE = "FFFFFF", INK = "16212E", BODY = "3A4654", MUTED = "6B7785",
@@ -29,27 +32,32 @@ const THEME = {
 const FONT = "Calibri", MATH = "Cambria";
 const W = 13.333, LEFT = 0.7, RIGHT = W - 0.7, CONTENT = RIGHT - LEFT;
 
-const p = new pptxgen();
-p.layout = "LAYOUT_WIDE";
-p.author = "Yusuf Duman";
-p.title = "Adaptive Video Stabilization Using Image Processing Techniques";
-p.subject = "CENG471 individual term project ID22";
-p.company = "CENG471";
-p.lang = "en-US";
-p.theme = { headFontFace: FONT, bodyFontFace: FONT, lang: "en-US" };
+/** A fresh presentation with the theme and the two slide layouts. Helpers below draw on the current deck `p`. */
+function newDeck(title) {
+  const deck = new pptxgen();
+  deck.layout = "LAYOUT_WIDE";
+  deck.author = "Yusuf Duman";
+  deck.title = title;
+  deck.subject = "CENG471 individual term project ID22";
+  deck.company = "CENG471";
+  deck.lang = "en-US";
+  deck.theme = { headFontFace: FONT, bodyFontFace: FONT, lang: "en-US" };
 
-p.defineSlideMaster({
-  title: "Notebook",
-  background: { color: PAPER },
-  objects: [
-    { placeholder: { text: "", options: { name: "headline", type: "title", x: LEFT, y: 0.68, w: CONTENT, h: 0.7,
-      fontFace: FONT, fontSize: 30, bold: true, color: INK, margin: 0, valign: "middle", align: "left" } } },
-    { text: { text: "Adaptive Video Stabilization  ·  Yusuf Duman  ·  CENG471 ID22", options: {
-      x: LEFT, y: 7.06, w: 8, h: 0.22, fontFace: FONT, fontSize: 10, color: MUTED, margin: 0 } } },
-  ],
-  slideNumber: { x: RIGHT - 0.6, y: 7.06, w: 0.6, h: 0.22, fontFace: FONT, fontSize: 10, color: MUTED, align: "right" },
-});
-p.defineSlideMaster({ title: "Cover", background: { color: PAPER }, objects: [] });
+  deck.defineSlideMaster({
+    title: "Notebook",
+    background: { color: PAPER },
+    objects: [
+      { placeholder: { text: "", options: { name: "headline", type: "title", x: LEFT, y: 0.68, w: CONTENT, h: 0.7,
+        fontFace: FONT, fontSize: 30, bold: true, color: INK, margin: 0, valign: "middle", align: "left" } } },
+      { text: { text: "Adaptive Video Stabilization  ·  Yusuf Duman  ·  CENG471 ID22", options: {
+        x: LEFT, y: 7.06, w: 8, h: 0.22, fontFace: FONT, fontSize: 10, color: MUTED, margin: 0 } } },
+    ],
+    slideNumber: { x: RIGHT - 0.6, y: 7.06, w: 0.6, h: 0.22, fontFace: FONT, fontSize: 10, color: MUTED, align: "right" },
+  });
+  deck.defineSlideMaster({ title: "Cover", background: { color: PAPER }, objects: [] });
+  return deck;
+}
+let p = newDeck("Adaptive Video Stabilization Using Image Processing Techniques");
 
 // ------------------------------------------------------------------ helpers
 function text(s, value, x, y, w, h, options = {}) {
@@ -609,10 +617,12 @@ begin("Demo and conclusion", "05  ·  DEMO AND CONCLUSION");
   card(s, LEFT, 6.25, CONTENT, 0.55, { fill: PANEL, line: LINE });
   text(s, "Code, data manifests, and every result with its revision: github.com/yusufduman78/ceng471-adaptive-video-stabilization (the same source is included in the package).",
     LEFT + 0.25, 6.3, CONTENT - 0.5, 0.45, { fontSize: 12, color: INK, valign: "middle" });
-  notes(s, "Questions", "Keep this slide or the conclusion up during questions. The backup slides after this one hold the full tables for likely questions.");
+  notes(s, "Questions", "Keep this slide or the conclusion up during questions. The separate backup deck (CENG471-Slides-Backup) holds the full tables for likely questions.");
 }
 
-// ================================================================== backup slides
+// ================================================================== backup slides (separate deck)
+const talk = p;
+p = newDeck("Adaptive Video Stabilization: backup slides for questions");
 begin("Backup for questions", "BACKUP  ·  FOR QUESTIONS");
 // ================================================================== 5. related work: smoothing
 {
@@ -788,7 +798,9 @@ async function applyTheme(file) {
 
 (async () => {
   fs.mkdirSync(path.dirname(output), { recursive: true });
-  await p.writeFile({ fileName: output });
-  await applyTheme(output);
-  console.log(`Wrote ${output} (${(fs.statSync(output).size / 1e6).toFixed(1)} MB)`);
+  for (const [deck, file] of [[talk, output], [p, backupOutput]]) {
+    await deck.writeFile({ fileName: file });
+    await applyTheme(file);
+    console.log(`Wrote ${file} (${(fs.statSync(file).size / 1e6).toFixed(1)} MB)`);
+  }
 })();
