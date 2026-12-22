@@ -26,7 +26,7 @@ STYLES = {
     "th": ParagraphStyle("Table heading", fontName="Helvetica-Bold", fontSize=9.1, leading=12, textColor=colors.white),
     "code": ParagraphStyle("Command", fontName="Courier", fontSize=8.8, leading=12.8, textColor=TEAL, backColor=FAINT, borderPadding=7, spaceBefore=4, spaceAfter=11),
     "kicker": ParagraphStyle("Kicker", fontName="Helvetica-Bold", fontSize=10, leading=14, textColor=TEAL, spaceAfter=14),
-    "ref": ParagraphStyle("Reference", fontName="Helvetica", fontSize=9.4, leading=13.5, textColor=INK, spaceAfter=8),
+    "ref": ParagraphStyle("Reference", fontName="Helvetica", fontSize=9.4, leading=12.3, textColor=INK, spaceAfter=4),
 }
 
 
