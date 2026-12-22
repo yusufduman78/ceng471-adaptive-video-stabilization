@@ -1,0 +1,23 @@
+@page{size:A4;margin:23mm 22mm 21mm;@bottom-center{content:counter(page);font:9pt "Helvetica Neue";color:#5c5c5c}@top-left{content:"Adaptive Video Stabilization Using Image Processing Techniques";font:8pt "Helvetica Neue";color:#5c5c5c}@top-right{content:"CENG471 · Yusuf Duman";font:8pt "Helvetica Neue";color:#5c5c5c}}
+@page:first{margin:26mm 22mm;@bottom-center{content:""}@top-left{content:""}@top-right{content:""}}
+*{box-sizing:border-box}html{-webkit-print-color-adjust:exact}
+body{margin:0;font:10.4pt/1.42 "STIX Two Text",serif;color:#191919;hyphens:auto;text-align:justify;orphans:3;widows:3}
+a{color:inherit;text-decoration:none}p{margin:0 0 2.4mm}
+h1,h2{font-family:"Helvetica Neue",sans-serif;text-align:left;break-after:avoid;hyphens:none;line-height:1.2}
+h1{font-size:15.5pt;font-weight:600;margin:8mm 0 3mm}h2{font-size:11.2pt;font-weight:600;margin:5mm 0 1.8mm}h1 span,h2 span{display:inline-block;margin-right:3.2mm}
+ul{margin:0 0 2.6mm;padding-left:5.5mm}li{margin-bottom:1mm}
+code{font:.84em Menlo,monospace;hyphens:none}pre{font:7.9pt/1.45 Menlo,monospace;background:#f5f5f5;padding:2.6mm 3.2mm;margin:1mm 0 3mm;text-align:left;hyphens:none;break-inside:avoid;white-space:pre-wrap}
+figure{margin:3.5mm 0 4.5mm;text-align:center;break-inside:avoid}figure img{display:block;margin:0 auto}
+figcaption,.cap{font-size:9pt;line-height:1.34;text-align:left;color:#333}figcaption{margin-top:1.8mm}.cap{margin-bottom:1.5mm;break-after:avoid}figcaption b,.cap b:first-child{font-family:"Helvetica Neue";font-size:8.5pt;font-weight:600;color:#191919}
+.tab{margin:3.5mm 0 4.5mm;break-inside:avoid}table{width:100%;border-collapse:collapse;font-size:9.2pt;line-height:1.3;text-align:left;hyphens:none;border-top:.9pt solid #191919;border-bottom:.9pt solid #191919;table-layout:fixed}
+th{font:600 8.2pt/1.25 "Helvetica Neue";border-bottom:.5pt solid #191919;vertical-align:bottom}th,td{padding:1.15mm 1.6mm 1.15mm 0}td{vertical-align:top;border-bottom:.3pt solid #dcdcdc}th:last-child,td:last-child{padding-right:0}
+.n{text-align:right;font-variant-numeric:tabular-nums}.small table{font-size:8.6pt}.grp td{padding-top:2mm}
+.eq{position:relative;margin:1mm 0 3mm;break-inside:avoid}.eq>span:last-child:not(.katex-display){position:absolute;right:0;top:50%;transform:translateY(-50%)}.katex-display{margin:0}.katex{font-size:1.04em}
+.algo{border-top:.9pt solid #191919;border-bottom:.9pt solid #191919;margin:3mm 0 4mm;padding:1.4mm 0;font-size:9.6pt;break-inside:avoid;text-align:left}.algo p{margin:0 0 1mm}.at{border-bottom:.5pt solid #191919;padding-bottom:1.2mm;margin-bottom:1.4mm}.algo ol{margin:0 0 1mm;padding-left:6mm}.algo li{margin-bottom:.7mm}
+.pipe{display:flex;align-items:stretch;text-align:left;hyphens:none}.st{flex:1 1 0;border:.7pt solid #257de0;background:#f1f7fe;border-radius:1.2mm;padding:1.8mm;font:7.6pt/1.3 "Helvetica Neue";display:flex;flex-direction:column}.st b{font-size:8.8pt;margin-bottom:.8mm}.st code{margin-top:auto;padding-top:1.4mm;font-size:6.6pt;color:#5c5c5c}.ar{width:10.5mm;display:flex;flex-direction:column;justify-content:center;align-items:center;font:7pt/1.1 "Helvetica Neue";text-align:center}.ar i{font-style:normal}.ar svg{width:7mm;margin-top:.6mm}
+.cover{break-after:page;text-align:left;hyphens:none;font-family:"Helvetica Neue"}.cover .c1{font-size:10.5pt;line-height:1.5;color:#444}.cover h1{font-size:28pt;line-height:1.14;font-weight:600;margin:24mm 0 5mm}.cover .sub{font-size:13pt;color:#444;margin-bottom:14mm}.cover img{width:100%;display:block}.cover .cc{font-size:8.5pt;color:#5c5c5c;margin:2mm 0 16mm}.cover table{font-size:10pt}.cover td{padding:2mm 0}.cover td:first-child{width:38mm;color:#5c5c5c}
+.abs{break-after:page}.abs h1{margin-top:0}.abs .kw{margin:4mm 0 9mm}.toc{font-size:10.4pt;text-align:left}.toc div{display:flex;align-items:baseline;margin-bottom:1.3mm}.toc span{width:8mm}.toc i{flex:1;border-bottom:.6pt dotted #999;margin:0 2mm}.toc em{font-style:normal}
+.refs{font-size:9pt;line-height:1.32;padding-left:7mm;text-align:left;hyphens:none}.refs li{margin-bottom:1.1mm;padding-left:1mm}.refs a{color:#1b64be;overflow-wrap:anywhere}
+
+.split{break-inside:auto}.split tr{break-inside:avoid}
+.tight th,.tight td{padding-top:.75mm;padding-bottom:.75mm}

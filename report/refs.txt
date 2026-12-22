@@ -1,0 +1,27 @@
+lk|B. D. Lucas and T. Kanade. An iterative image registration technique with an application to stereo vision. IJCAI, 1981.|https://www.ri.cmu.edu/pub_files/pub3/lucas_bruce_d_1981_1/lucas_bruce_d_1981_1.pdf
+shi|J. Shi and C. Tomasi. Good features to track. CVPR, 1994.|https://doi.org/10.1109/CVPR.1994.323794
+bouguet|J.-Y. Bouguet. Pyramidal implementation of the Lucas–Kanade feature tracker: description of the algorithm. Intel Corporation, Microprocessor Research Labs, 2000.|
+ransac|M. A. Fischler and R. C. Bolles. Random sample consensus. Communications of the ACM 24(6), 1981.|https://doi.org/10.1145/358669.358692
+orb|E. Rublee, V. Rabaud, K. Konolige and G. Bradski. ORB: an efficient alternative to SIFT or SURF. ICCV, 2011.|https://doi.org/10.1109/ICCV.2011.6126544
+kalman|R. E. Kalman. A new approach to linear filtering and prediction problems. Journal of Basic Engineering 82(1), 1960.|https://doi.org/10.1115/1.3662552
+rts|H. E. Rauch, F. Tung and C. T. Striebel. Maximum likelihood estimates of linear dynamic systems. AIAA Journal 3(8), 1965.|https://doi.org/10.2514/3.3166
+grundmann|M. Grundmann, V. Kwatra and I. Essa. Auto-directed video stabilization with robust L1 optimal camera paths. CVPR, 2011.|https://research.google/pubs/auto-directed-video-stabilization-with-robust-l1-optimal-camera-paths/
+matsushita|Y. Matsushita, E. Ofek, W. Ge, X. Tang and H.-Y. Shum. Full-frame video stabilization with motion inpainting. IEEE TPAMI 28(7), 2006.|https://www.microsoft.com/en-us/research/wp-content/uploads/2019/10/fullframe_pami06.pdf
+liu|S. Liu, L. Yuan, P. Tan and J. Sun. Bundled camera paths for video stabilization. ACM Transactions on Graphics 32(4), 2013.|https://doi.org/10.1145/2461912.2461995
+souza|M. R. Souza and H. Pedrini. Digital video stabilization based on adaptive camera trajectory smoothing. EURASIP Journal on Image and Video Processing 2018, article 37.|https://doi.org/10.1186/s13640-018-0277-7
+rao|Q. Rao et al. Sim2RealVS: a new benchmark for video stabilization with a strong baseline. WACV, 2023.|https://openaccess.thecvf.com/content/WACV2023/papers/Rao_Sim2RealVS_A_New_Benchmark_for_Video_Stabilization_With_a_Strong_WACV_2023_paper.pdf
+stabnet|M. Wang et al. Deep online video stabilization with multi-grid warping transformation learning. IEEE Transactions on Image Processing, 2019.|
+difrint|J. Choi and I. S. Kweon. Deep iterative frame interpolation for full-frame video stabilization. ACM Transactions on Graphics 39(1), 2020.|https://doi.org/10.1145/3363550
+fusta|Y.-L. Liu, W.-S. Lai, M.-H. Yang, Y.-Y. Chuang and J.-B. Huang. Hybrid neural fusion for full-frame video stabilization. ICCV, 2021.|https://arxiv.org/abs/2102.06205
+rstab|Z. Peng et al. 3D multi-frame fusion for video stabilization. CVPR, 2024.|https://openaccess.thecvf.com/content/CVPR2024/papers/Peng_3D_Multi-frame_Fusion_for_Video_Stabilization_CVPR_2024_paper.pdf
+lightstab|T. Liu et al. No labels, no look-ahead: unsupervised online video stabilization with classical priors. CVPR, 2026.|https://openaccess.thecvf.com/content/CVPR2026/papers/Liu_No_Labels_No_Look-Ahead_Unsupervised_Online_Video_Stabilization_with_Classical_CVPR_2026_paper.pdf
+quad|B. Dakkar, A. Beghdadi, S. Colonnese, N. Iqbal and A. Zerguine. Shakiness-QuAD, v1. Mendeley Data, 2024. CC BY 4.0.|https://doi.org/10.17632/zndt65jb5s.1
+nus|NUS video stabilization data of Liu et al. (2013), reorganized copy linked from the NNDVS project. No license stated.|https://github.com/liuzhen03/NNDVS
+hewlett|CrescentBeachProd. Old Bethpage Village Restoration Hewlett House. Wikimedia Commons, 2023. CC BY 4.0.|https://commons.wikimedia.org/wiki/File:Old_Bethpage_Village_Restoration_Hewlett_House.webm
+fence|A. Nash, BLM Montana/Dakotas. Fence line looking NW panning left. Wikimedia Commons. Public domain.|https://commons.wikimedia.org/wiki/File:Fence_line_looking_NW_panning_left_%2849717336301%29.webm
+roncesvalles|Qviri. Roncesvalles Ave crossing at Galley Ave, PXO Type A lights flashing, July 2026. Wikimedia Commons. CC BY-SA 4.0.|https://commons.wikimedia.org/wiki/File:Roncesvalles_Ave_crossing_at_Galley_Ave,_PXO_Type_A_lights_flashing,_July_2026.webm
+oats|Orderinchaos. Oats Street city bound train through ped crossing N. Wikimedia Commons. CC BY-SA 4.0.|https://commons.wikimedia.org/wiki/File:Oats_Street_city_bound_train_through_ped_crossing_N.webm
+scipy|P. Virtanen et al. SciPy 1.0: fundamental algorithms for scientific computing in Python. Nature Methods 17, 2020.|https://doi.org/10.1038/s41592-019-0686-2
+opencv|OpenCV 4.x documentation: optical flow and feature matching.|https://docs.opencv.org/4.x/d4/dee/tutorial_optical_flow.html
+ffmpeg|FFmpeg project. Deshake video filter documentation.|https://ffmpeg.org/ffmpeg-filters.html#deshake
+repo|Y. Duman. CENG471 project repository: source code, manifests, measurements.|https://github.com/yusufduman78/ceng471-adaptive-video-stabilization

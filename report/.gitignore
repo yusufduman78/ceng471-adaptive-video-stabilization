@@ -1,0 +1,14 @@
+# Built files
+CENG471-Report.pdf
+report.html
+pages.json
+# Private: printed on the cover, never committed
+student-number.txt
+# Previews, and figures that contain frames of the NUS clips (no license stated).
+# Redraw them locally; see README.md.
+figures/*.png
+figures/time_slices.svg
+figures/stages.svg
+figures/crop_room.svg
+figures/samples.svg
+figures/app.jpg

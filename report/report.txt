@@ -1,0 +1,378 @@
+# Introduction
+## Motivation
+Handheld video records two motions at once. One is deliberate: the person pans across a street or walks forward. The other is not: steps, breathing and small wrist rotations move the picture by several pixels in every frame. A stabilizer has to remove the second and leave the first alone. This matters for phone and action-camera footage, and for any later processing step that assumes a steady view.
+
+Two things make the task harder than low-pass filtering. First, a deliberate start or stop is as abrupt as shake, so heavy smoothing blurs it. Second, moving a frame to cancel shake exposes empty borders. These are normally hidden by a crop, and a crop has a fixed size. If a smoother asks for a larger correction than the crop can hide, the correction has to be weakened, and the shake returns exactly where it was strongest. This report calls such a frame a *shrunk frame*. {f:slices} shows the effect on real footage.
+
+:::fig slices 100 | One image column followed through time (NUS Regular 1 [@liu]). A steady camera would draw smooth bands. The input bands are jagged. Kalman smoothing removes part of the jitter, and the proposed hybrid leaves the smoothest bands at the same crop.
+
+## Problem definition
+The input is a short single-shot video from a moving camera. The output is a video of the same size, frame rate and length in which unwanted camera motion is reduced. The program also writes the measured path, the smoothed path and crop diagnostics. The work rests on three assumptions: the whole clip is available before processing (offline use), the scene has trackable texture, and one global transform per frame describes most of the camera motion. The success criteria are fixed in advance:
+
+- **Less shake.** The jitter of scene points in the output should be lower than in the input.
+- **Same intent.** A deliberate pan should start and stop when it did in the input. On synthetic clips this is an error in pixels.
+- **Bounded crop.** At least 90% of the picture area is kept, with no visible border and no shear.
+- **Practical cost.** The method runs on a laptop CPU without training data.
+
+## Research questions
+Five questions guide the experiments. {t:rq} links each to its test.
+
+:::table rq | Research questions and the tests that answer them. | w:7,34,41,18
+| | Question | Test | Answer in |
+| Q1 | Which point matcher recovers the camera motion more reliably? | Lucas–Kanade against ORB, same fitter and renderer, on known motion and on real clips | {s:matchers} |
+| Q2 | How much geometric freedom should the motion model have? | Translation, similarity and affine fits on shift, roll, zoom and shear | {s:geometry} |
+| Q3 | Which smoother keeps intended motion? | Error to the known path on 40 sealed synthetic clips | {s:sealed} |
+| Q4 | Does the result hold on real shaky video under a fixed crop? | 24 NUS benchmark clips and 14 other real clips | {s:nus}, {s:real} |
+| Q5 | How does it compare with existing tools? | FFmpeg `deshake` on eight clips, FuSta on four clips | {s:external} |
+
+## Scope and contribution
+The tracking, robust fitting, Kalman smoothing and L1 path optimization used here are published methods. The contribution of this project is their combination and its evaluation:
+
+- a two-stage smoother in which a light Kalman pass supplies the *target* and an L1 linear program supplies the *path*, with the crop window and the zoom constrained inside the program;
+- one pipeline in which eight smoothers share the same tracker, crop rule and renderer, so differences can be attributed to the smoother;
+- an evaluation with settings frozen before sealed tests, including the cases where the method loses.
+
+The report follows the order of the work. Section 2 reviews related methods, Section 3 explains the algorithm, Sections 4 and 5 describe data and software, Section 6 reports the experiments, and Section 7 discusses what the results do and do not support.
+
+# Related work
+## Central studies
+Stabilizers share three steps: estimate motion, choose a smoother motion, and synthesize the output. They differ in how much geometry they model and in how they treat the missing borders. {t:lit} summarizes the studies that shaped this project.
+
+:::table lit | Central studies and their use in this project. | w:16,25,21,19,19 small split
+| Study | Method | Data and main finding | Limitation | Used here |
+| Matsushita et al. 2006 [@matsushita] | Global affine alignment, Gaussian smoothing over about 0.5 s, borders filled by motion inpainting | 30 handheld clips, about 80 minutes; filled borders beat plain mosaicing | Fails when a moving object covers more than half of the frame | Gaussian baseline; the rule that at least half of the matches must agree |
+| Grundmann et al. 2011 [@grundmann] | L1-optimal path by linear programming, crop window constrained by its corners | Casual and web video; paths split into still, constant-speed and easing parts | Needs rigid texture; a fixed crop discards the picture edge | The L1 objective, its weights and the corner constraint |
+| Liu et al. 2013 [@liu] | A mesh of locally varying camera paths | 174 clips in seven categories; clearest user preference on quick rotation (93%) and zooming (83%) | Heavy occlusion combined with rolling shutter | Benchmark videos; cropping, distortion and stability scores |
+| Souza and Pedrini 2018 [@souza] | Gaussian smoothing whose width adapts to local motion | Adaptive smoothing of a 2D trajectory | The rule does not know the crop limit | Motivation for the adaptive rules in {s:history} |
+| Rao et al. 2023 [@rao] | Benchmark that separates simulated and real evaluation | Controlled motion complements real footage | Simulated scenes are simpler than real ones | Same split: exact error on synthetic clips, realism on recorded clips |
+| Liu et al. 2021, FuSta [@fusta] | Neural fusion of neighbouring warped frames | Full-frame output on NUS | Needs a trained network; can bend local shape | External comparison ({s:external}) |
+
+## Comparison of approaches
+Classical 2D methods estimate one transform per frame and crop. They are cheap and never invent content, but one transform cannot align near and far objects at the same time. Mesh and 3D methods handle depth better and cost more. Since about 2019 most new work is learned. It moves in two directions: full-frame methods such as DIFRINT [@difrint], FuSta [@fusta] and RStab [@rstab] synthesize the borders, and online methods such as StabNet [@stabnet] and LightStab [@lightstab] avoid looking ahead. {t:published} gives published scores for context.
+
+:::table published | Published scores on the full NUS set, as printed in Table 2 of Liu et al. 2026 [@lightstab]. Higher is better. That paper uses a different stability definition and more clips, so these values must not be compared with {t:nus}. | w:26,30,14,10,10,10 num:3
+| Method | Idea | Training | Cropping | Distortion | Stability |
+| Grundmann et al. 2011 | L1-optimal 2D path | no | 0.71 | 0.76 | 0.82 |
+| StabNet 2019 | CNN, multi-grid warp | yes | 0.66 | 0.88 | 0.82 |
+| DIFRINT 2020 | frame interpolation | yes | 1.00 | 0.87 | 0.84 |
+| FuSta 2021 | neural fusion | yes | 1.00 | 0.87 | 0.86 |
+| RStab 2024 | 3D multi-frame fusion | yes | 1.00 | 0.99 | 0.94 |
+| LightStab 2026 | online, unsupervised | yes | 0.95 | 0.98 | 0.90 |
+
+A classical method was chosen for three reasons. Every step can be explained and inspected, which is the purpose of the course. It runs on the available laptop, while most of the learned methods are released for CUDA GPUs. And the crop, zoom and shear limits can be guaranteed by construction instead of learned.
+
+## Examined repositories
+{t:repos} lists the external projects that were read or used. Everything outside its last row served as reading or comparison material only.
+
+:::table repos | Repositories and software examined. No stabilization code or model weights were copied into the project. | w:19,30,22,29 small
+| Project | Address and authors | License | Use |
+| DIFRINT | github.com/jinsc37/DIFRINT; Choi and Kweon | academic use | `metrics.py` read; its scores re-implemented for {s:external} |
+| FuSta | github.com/alex04072000/FuSta; Y.-L. Liu et al. | none identified | four published result videos compared; model not run |
+| NNDVS | github.com/liuzhen03/NNDVS | none stated for the data | link to the reorganized NUS archive |
+| RStab | github.com/pzzz-cv/RStab; Peng et al. | MIT | read only |
+| LightStab | github.com/liutao23/LightStab; T. Liu et al. | none identified | read only |
+| OpenCV, SciPy, NumPy, FFmpeg | opencv.org [@opencv], scipy.org, numpy.org, ffmpeg.org | Apache 2.0; BSD; BSD; LGPL/GPL | dependencies ({s:env}) |
+
+# Methodology
+## Pipeline
+:::raw pipeline | The five stages, the data passed between them, and the modules that implement them.
+
+{f:pipeline} gives the data flow and {f:stages} shows the intermediate results of a real frame. All smoothers in this report replace stage 4 only. Tracking, crop rule and rendering stay the same.
+
+:::fig stages 94 | Intermediate stages on one frame of NUS Crowd 1. (a) Input. (b) Corner strength (minimum eigenvalue, log scale) and detected corners. (c) Tracks that agree with the camera motion (blue) and rejected tracks (orange), drawn 6× longer. (d) Measured and smoothed vertical path; the dotted line marks this frame. (e) Corrected frame with the crop window. (f) Output.
+
+## Point tracking
+Frames are converted to grey. Up to 350 corners are detected with the Shi–Tomasi criterion [@shi]: a patch is a good corner if the smaller eigenvalue of its gradient matrix is large,
+$$ \mathbf{G}=\sum_{(x,y)\in W}\begin{bmatrix} I_x^2 & I_xI_y\\ I_xI_y & I_y^2\end{bmatrix},\qquad \min(\lambda_1,\lambda_2) > 0.01\,\max_{\text{image}}\min(\lambda_1,\lambda_2). $$ 
+The same matrix appears in Lucas–Kanade tracking [@lk]. Assuming that brightness is preserved and that the displacement $\mathbf d$ is constant inside the window, the least-squares solution is
+$$ \mathbf{d} = -\,\mathbf{G}^{-1}\sum_{W} I_t \begin{bmatrix} I_x\\ I_y\end{bmatrix}. $$ 
+This explains the choice of corners: on a flat patch or a straight edge $\mathbf G$ is close to singular and $\mathbf d$ is not determined. The linearization only holds for small motion, so the tracker works on an image pyramid from coarse to fine [@bouguet]. Every point is then tracked back to the first frame. It is kept only if it returns within 1.5 px of its start, which removes most occluded or sliding points.
+
+## Robust motion model
+Each frame pair is described by a similarity transform with four parameters: shift $(t_x,t_y)$, rotation $\theta$ and uniform scale $s$,
+$$ \mathbf{T}_t=\begin{bmatrix} s\cos\theta & -s\sin\theta & t_x\\ s\sin\theta & s\cos\theta & t_y\\ 0&0&1\end{bmatrix}. $$ 
+People and vehicles move on their own, so the fit uses RANSAC [@ransac]. Two matches define a similarity. The algorithm draws random pairs, counts the matches that agree within 2.5 px, and keeps the model with the most support ({f:ransac}). A fit is accepted only with at least eight inliers that are also at least half of the matches. Otherwise the pair is marked invalid and the identity is used, so a failed frame passes the original motion through instead of adding a false jump.
+
+:::fig ransac 96 | Robust fitting on the street walk [@quad]. (a) Points on buildings and the bus agree on one motion (blue). Points on the passing van and some pedestrians do not (orange). (b) Distance of each tracked point from the position predicted by the fitted motion; the circle is the 2.5 px tolerance. The fit is refined after the inlier decision, so a few points lie just across the circle. Motion in (a) is drawn 4× longer.
+
+## Camera path and correction
+Chaining the pairwise transforms gives the measured camera path. A smoother turns it into a desired path $\mathbf S_t$, and the correction is the transform that moves the frame from one to the other:
+$$ \mathbf{P}_t=\mathbf{T}_t\,\mathbf{P}_{t-1},\quad \mathbf{P}_0=\mathbf{I},\qquad \mathbf{C}_t=\mathbf{S}_t\,\mathbf{P}_t^{-1}. $$ 
+The order matters. A scene point that appears at $\mathbf P_t\mathbf x$ must appear at $\mathbf S_t\mathbf x$ after correction, and indeed $\mathbf C_t\mathbf P_t=\mathbf S_t$. Smoothing acts on four series: the shift of the frame centre in $x$ and $y$, the unwrapped rotation, and the logarithm of the scale. The logarithm keeps the scale positive.
+
+## Smoothing by averaging and by a motion model {#history}
+**Moving averages.** The project began with centred averages over ±0.25 s and ±0.125 s and a fixed 30/70 blend of the two. A first adaptive rule increased the short-window weight when the mean velocity before and after a frame differed. On the first 12 test clips it helped at pan starts and stops (0.422 → 0.353 px) but was worse overall (0.499 px against 0.367 px for the fixed blend), because a short piece of a slow oscillation looks like the start of a pan. {f:filters} shows a second weakness: a moving average has zeros and side lobes in its frequency response, so its effect depends strongly on the shake frequency.
+
+**Gaussian.** Bell-shaped weights with $\sigma=5.5$ frames at 24 fps remove the side lobes.
+
+**Kalman smoother.** Each series is modelled as a position with a slowly changing velocity. For $\mathbf x=(p,\dot p)^\top$ and frame interval $\Delta$,
+$$ \mathbf{x}_t=\begin{bmatrix}1&\Delta\\0&1\end{bmatrix}\mathbf{x}_{t-1}+\mathbf{w}_t,\qquad \operatorname{Cov}(\mathbf w_t)=q\begin{bmatrix}\Delta^3/3&\Delta^2/2\\ \Delta^2/2&\Delta\end{bmatrix},\qquad z_t=p_t+v_t,\ \operatorname{Var}(v_t)=1. $$ 
+The filter predicts the next state and corrects it with the measurement $z_t$ [@kalman]. A backward Rauch–Tung–Striebel pass then adds the information of future frames and removes the lag [@rts]. The only setting is $q$, the ratio of process noise to measurement noise. A small $q$ trusts the motion model and smooths more; a large $q$ follows the measurements.
+
+**Adaptive Kalman.** A calm first pass ($q=3$) estimates acceleration. Where it approaches 0.02 px/frame², $q$ rises smoothly to 100.
+
+:::fig filters 98 | Behaviour of the averaging smoothers, computed from their impulse responses. (a) Weights of neighbouring frames. (b) Fraction of a sinusoidal motion that remains after smoothing. The lighter Kalman setting used as the hybrid's target still passes 27% of a 1.8 Hz shake; the L1 stage removes more.
+
+## L1-optimal path with the crop inside the problem
+None of the smoothers above knows how large the crop is. Grundmann et al. [@grundmann] choose the path by optimization instead. With the four parameters collected in $\mathbf p_t$ (rotation and log-scale multiplied by half the frame diagonal, so that all are in pixels), the program used here is
+$$ \min_{\mathbf p}\ \sum_t\Big(10\,\lVert\Delta\mathbf p_t\rVert_1+\lVert\Delta^2\mathbf p_t\rVert_1+100\,\lVert\Delta^3\mathbf p_t\rVert_1+\lambda\,\lVert\mathbf p_t-\mathbf g_t\rVert_1\Big), $$ {#obj}
+where $\Delta$, $\Delta^2$ and $\Delta^3$ are the first three frame differences and $\mathbf g_t$ is a target path. An absolute value, unlike a square, makes many terms exactly zero. The solution therefore consists of still parts ($\Delta\mathbf p=0$), constant-speed parts ($\Delta^2\mathbf p=0$) and easing parts ($\Delta^3\mathbf p=0$). Two rules restrict it:
+
+- **Corner rule.** Each corner $\mathbf c_k$ of the crop window is read from the source position $\mathbf P_t\mathbf S_t^{-1}\mathbf c_k$, which must lie inside the frame with a 0.25 px margin. Because this expression is not linear in $\mathbf p_t$, it is linearized around the measured path with a finite-difference Jacobian $\mathbf J_{t,k}$: $\ \mathbf c_k+\mathbf J_{t,k}(\mathbf p_t-\mathbf p_t^{\text{meas}})\in[0.25,\,W-1.25]\times[0.25,\,H-1.25]$.
+- **Zoom rule.** The scale of the correction must stay between 1/1.02 and 1.02. {s:zoom} explains why this rule was added.
+
+Each absolute value becomes one helper variable and two inequalities. For $N$ frames the program has $20N-24$ variables and $48N-48$ sparse inequalities, plus bounds. It is solved with the HiGHS solver in SciPy [@scipy].
+
+## The proposed hybrid
+Used alone, the L1 program takes the *measured* path as its target. A strong pull ($\lambda$ large) then copies shake, and a weak pull lets the path drift away from the intent. The hybrid removes this conflict by changing the target: $\mathbf g_t$ is the output of a light Kalman pass with $q=250$. Kalman estimates where the camera is going, and L1 finds a simple path near it that fits the crop.
+
+:::algo Kalman → L1 stabilization
+**Input:** frames $I_0,\dots,I_{N-1}$, frame rate $f$; settings $q=250$, $\lambda=3$, crop area 0.90, zoom limit 2%
+1. **for** $t=1,\dots,N-1$: track corners $I_{t-1}\to I_t$, keep forward–backward consistent points, fit $\mathbf T_t$ with RANSAC; **if** rejected, $\mathbf T_t\leftarrow\mathbf I$
+2. $\mathbf P_0\leftarrow\mathbf I$; $\ \mathbf P_t\leftarrow\mathbf T_t\mathbf P_{t-1}$
+3. $\mathbf g\leftarrow$ RTS smoother (parameters of $\mathbf P$, $q$, $1/f$)
+4. compute crop corners $\mathbf c_k$ and Jacobians $\mathbf J_{t,k}$ around $\mathbf P$
+5. $\mathbf S\leftarrow$ solve {e:obj} with target $\mathbf g$, corner rule and zoom rule
+6. $\mathbf C_t\leftarrow\mathbf S_t\mathbf P_t^{-1}$; **if** a corner of $\mathbf C_t^{-1}$(window) is outside the frame, shrink $\mathbf C_t$ toward $\mathbf I$ by bisection
+7. find the largest common window that all $\mathbf C_t$ support; warp each frame once with Lanczos interpolation
+**Output:** stabilized frames, paths, retained area, number of shrunk frames
+
+{f:known} shows both effects on known motion. At an abrupt pan the hybrid changes speed faster than Kalman and is closer to the intended step. On a steady pan it introduces speed changes that Kalman does not have: in this worst case the speed swings between 0 and 0.5 px/frame around an intended 0.3. Both observations return in the measurements of {s:sealed}.
+
+:::fig known 100 | Smoothed paths on two clips of sealed batch 2 with known intent. Left: abrupt pan. Right: steady pan, the clip with the largest hybrid error of the batch. The lower row shows the speed, where the piecewise structure of the L1 solution is visible.
+
+## Crop and rendering
+The crop window is centred, has the aspect ratio of the input, and keeps at least 90% of the area, which is 94.9% of each side. An affine map sends a rectangle to a convex quadrilateral, so checking the four corners is enough to know that no border is visible. The exact check in step 6 is needed even for the hybrid, because its corner rule is a linear approximation. In practice it shrinks about one frame per clip.
+
+Correction, crop and resize to full size are composed into one affine map and applied in a single resampling step with an 8 × 8 Lanczos kernel. The first version warped and then resized with bilinear interpolation. On a NUS walking excerpt the variance of the Laplacian, a simple sharpness measure, was 129 with two steps and 312 with one, against 386 in the input. The remaining loss comes from the enlargement of about 5% that a 90% crop requires. Samples just outside the frame are replaced by the nearest edge pixel.
+
+## Parameters and cost
+{t:params} lists the settings. The smoother settings are stored in one file, which the final experiments, the command-line tool and the web demo share.
+
+The hybrid costs about 0.4 s more than Kalman for a ten-second clip. Rendering, not optimization, dominates ({t:cost}). Frames are read one at a time, so memory grows with the path length and not with the size of the video.
+
+:::table params | Main parameters, how they were set, and where they are used. | w:27,16,33,24 small
+| Parameter | Value | How it was chosen | Code |
+| Corners, quality, spacing | 350, 0.01, 8 px | fixed at the start | `track_correspondences` |
+| Forward–backward limit | 1.5 px | fixed at the start | `track_correspondences` |
+| RANSAC tolerance; minimum support | 2.5 px; 8 points and 50% | fixed; the 50% rule follows [@matsushita] | `fit_similarity` |
+| Crop area | ≥ 90% | requirement; checked by a sweep from 85% to 98% | `constrain_corrections` |
+| L1 weights | 10, 1, 100 | taken from [@grundmann], not tuned | `smooth_l1_corners` |
+| Kalman alone, $q$ | 25.1 | 19 development clips | `smooth_kalman` |
+| Hybrid, $q$ and $\lambda$ | 250 and 3 | 19 development clips ({f:calibration}) | `smooth_kalman_l1` |
+| Zoom limit | ±2% | rule added after a fault was found ({s:zoom}) | `smooth_l1_corners` |
+
+:::table cost | Processing cost for 300 frames at 640 × 360 on an Apple M5 CPU (median of three runs, OpenCV set to one thread, video decoding and encoding excluded). | w:34,24,21,21 num:2
+| Stage | Growth with N frames | Total (ms) | Per frame (ms) |
+| Corner detection and tracking | linear in N and pixels | 1122 | 3.74 |
+| RANSAC fit | linear in N | 9 | 0.03 |
+| Kalman smoother alone | linear in N | 11 | 0.04 |
+| Hybrid smoother | one sparse program with 5976 variables | 398 | 1.33 |
+| Crop check | linear in N | 1 | < 0.01 |
+| Lanczos rendering | linear in N and pixels | 2250 | 7.50 |
+
+# Datasets and preparation
+Two kinds of data are needed. Exact error requires a known camera path, which real video does not have. Realism requires recorded video. {t:data} lists the sets and {f:samples} shows examples.
+
+**Synthetic clips.** Each clip shows a procedural scene of coloured rectangles on a dark background, moved by a prescribed path plus shake. The intended motion is stationary, a steady pan, an abrupt pan, a gradual pan, or roll with zoom. The shake varies in amplitude (2.5–7.5 px), frequency (1.5–8 Hz) and pattern (tone, mixed, burst, chirp). The scene is deliberately easy to track, so these clips test the smoothers and not the tracker. Clips with the same motion type share the same intended path. They are related test conditions, not 20 independent recordings.
+
+:::table data | Data sets, preparation and role. | w:18,30,30,22 small
+| Set | Content | Preparation | Role |
+| Development | 19 synthetic clips, 320 × 240, 24 fps, 128 frames each | generated | all smoother settings are chosen here |
+| Sealed batch 1 | 20 synthetic clips, seeds 2700–2719, 128 frames each | generated | opened once for the hybrid and the classical smoothers |
+| Sealed batch 2 | 20 synthetic clips, seeds 2800–2819, 128 frames each | generated | opened once for the adaptive Kalman; repeats the hybrid |
+| Other real clips | 14 clips: 10 from Shakiness-QuAD v1 [@quad] (CC BY 4.0) and 4 from Wikimedia Commons [@hewlett,fence,roncesvalles,oats]; walking, running, panning, parallax | scaled and cropped to 640 × 360, 30 fps, no audio, 180–240 frames | background jitter in marked static regions |
+| NUS [@liu,nus] | 24 clips: videos 0–3 of Regular, Running, Crowd, Parallax, QuickRotation, Zooming | first 300 frames at most, at most 640 px wide, H.264 | benchmark scores |
+
+:::fig samples 92 | Representative inputs. (a) Procedural scene of the synthetic clips. (b–e) NUS benchmark [@liu,nus]. (f, g, i) Shakiness-QuAD v1 [@quad], CC BY 4.0. (h) Orderinchaos, Wikimedia Commons [@oats], CC BY-SA 4.0. Ordinary cases are (b), (c) and (f). Difficult cases are crowds (d), strong shake (e), darkness and blur (g), a large moving object (h) and depth (i).
+
+**Real clips.** The NUS subset was fixed before any result was seen: the first four videos of each category. The archive was checked against a recorded SHA-256 hash. No license is stated for it, so it is used for this course evaluation only and is not redistributed. The manifests in `data/` store source, license, trim and hash for every clip.
+
+**Avoiding leakage.** No learning is involved, but settings can still be fitted to test clips by accident. Settings were therefore chosen on the development set, committed, and pushed before a sealed batch was opened. {s:validity} lists the exceptions.
+
+# Implementation
+## Software structure
+{t:modules} maps the operations of Section 3 to files and functions.
+
+:::table modules | From theory to code. | w:30,31,39 small
+| Operation | Module | Main functions |
+| Corners, tracking, RANSAC | `stabilizer/motion.py` | `track_correspondences`, `fit_similarity` |
+| Path, correction, averages | `stabilizer/trajectory.py` | `compose_path`, `correction_matrices`, `smooth_adaptive` |
+| Gaussian, Kalman, adaptive Kalman | `stabilizer/classic_smoothers.py` | `kalman_smooth_series`, `smooth_adaptive_kalman` |
+| L1 program and hybrid | `stabilizer/l1_path.py` | `corner_jacobians`, `smooth_l1_corners`, `smooth_kalman_l1` |
+| Crop and rendering | `stabilizer/render.py` | `constrain_corrections`, `crop_to_frame`, `warp_and_crop` |
+| Frozen settings, one entry per method | `stabilizer/methods.py` | `smooth_path` |
+| Scores | `stabilizer/standard_metrics.py`, `evaluation.py` | `measure_videos`, `measure_background` |
+| Command line and web demo | `stabilize.py`, `webapp/` | `stabilize`, `webapp.server` |
+
+The remaining directories are `scripts/` (study runners and data preparation), `tests/` (93 automated tests), `data/` (manifests) and `docs/` (measurements as CSV and JSON with the revision that produced them). The command-line tool and the web demo call the same `smooth_path` function as the studies, and a test compares its settings with the calibration records. The application presented in class therefore uses the settings evaluated here ({f:app}).
+
+## Environment and reproduction {#env}
+The recorded studies used Python 3.9.6, NumPy 2.0.2, OpenCV 4.12.0 and SciPy 1.13.1 on macOS with an Apple M5 processor. FFmpeg with libx264 is needed for encoding. No GPU and no pretrained weights are used. Input may be any video that FFmpeg can decode with even dimensions; output is MP4, with optional side-by-side video and JSON diagnostics.
+```
+python3 -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements.txt pytest
+python -m pytest -q                                   # 93 tests
+python stabilize.py input.mp4 --output stable.mp4 --mode kalman-l1 \
+       --comparison side-by-side.mp4 --diagnostics run.json
+python -m webapp.server                               # http://127.0.0.1:8472
+
+python scripts/compare_fresh2_holdout.py docs/zoom-bound    # sealed batch 2
+python scripts/compare_nus.py docs/zoom-bound/nus           # NUS, needs the archive
+python scripts/compare_sota.py fusta --jobs 4               # needs the four published FuSta clips
+```
+:::img app app.jpg 82 | The web application after processing NUS Regular 2. The user uploads a clip or picks a sample, selects a smoother, and compares the videos frame by frame. The shake reduction shown in the application is computed from its own motion estimate. The values in Section 6 come from independent SIFT tracks and are more conservative.
+
+The submitted source is revision `edebfa2` of the project repository [@repo]. Its application code is identical to revision `626f8db`, which was used for the class presentation. {t:revs} in Appendix B lists the revision behind each result.
+
+# Experiments and results
+## Metrics
+**Target error (synthetic).** A 5 × 5 grid of points is mapped by the intended path and by the output path. The error is the root-mean-square distance in pixels. It is reported for the whole clip and for *transition windows* of ±0.25 s around starts, stops and the speed peak of gradual pans, because an average over the whole clip hides short errors there.
+
+**Jitter and shake left (real).** SIFT points, independent of the tracker inside the stabilizer, are followed over three frames. After correction, the acceleration of a point is $\mathbf a_t=\mathbf q_{t+1}-2\,\mathbf q_t+\mathbf q_{t-1}$. The median of $\lVert\mathbf a_t\rVert$ over points gives one value per frame, and the root mean square over frames gives the jitter in px/frame². *Shake left* is output jitter divided by input jitter of the same clip. NUS has no region labels, so its jitter uses the whole picture and also contains moving people and depth effects.
+
+**Standard scores.** Cropping, distortion and stability follow Liu et al. [@liu]. Cropping is the mean of 1/scale between input and output. Distortion is the worst ratio of weakest to strongest stretch. Stability is the share of motion energy in the lowest frequencies (second to sixth), using the worst of $x$, $y$ and rotation. All three lie between 0 and 1. PSNR and SSIM are not used, because no stabilized reference video exists for real clips.
+
+## Matcher: Lucas–Kanade against ORB {#matchers}
+Both matchers fed the same fitter, smoother and renderer. {f:matchers} compares them under stress. On ordinary pans the mean fit error was 0.040 px for Lucas–Kanade and 0.178 px for ORB [@orb]. Under blur it was 0.045 against 0.518 px, and under a moving foreground 0.114 against 0.671 px. In the foreground case ORB accepted some wrong motions with many inliers: agreement between matches does not prove that they lie on the background. In the low-texture test both matchers rejected all 44 difficult pairs, and the identity fallback was used.
+
+:::fig matchers 98 | (a) Error of each accepted frame pair inside the stress intervals; black bars are medians, n is the number of accepted pairs. (b) Residual background jitter on eight real clips. Lucas–Kanade was better on seven; ORB was better on the courtyard walk.
+
+Lucas–Kanade was also faster on the real clips (3.52 against 9.79 ms per frame pair, median). It was kept for all later experiments, which answers Q1.
+
+## Geometric model {#geometry}
+:::table geometry | Mean target error (px) over two known clips per motion, with the same tracks, smoother and crop. | w:32,17,17,17,17 num:1
+| Motion added | Input | Translation | Similarity | Affine |
+| Shift | 4.791 | **0.305** | 0.306 | 0.306 |
+| Roll | 2.387 | 2.479 | 0.312 | **0.311** |
+| Zoom | 2.554 | 2.579 | **0.247** | **0.247** |
+| Shear | 3.199 | 3.268 | 3.216 | **0.590** |
+
+Translation cannot repair roll or zoom ({t:geometry}). Similarity repairs both. Affine adds only shear, which is not a typical handheld motion, and it can change shapes. On eight real clips affine lowered background jitter slightly on seven, but its corrections also stretched the picture unevenly, by about 1% at the 95th percentile on the courtyard walk. Similarity was selected (Q2). It gives up that small gain for a hard guarantee: the output is never sheared.
+
+## Calibration on development clips
+:::fig calibration 100 | Target error on the 19 development clips. (a) Kalman alone has a clear optimum. (b, c) The hybrid prefers a target ten times lighter. The black frame marks the chosen setting, which is the best of the grid in both tables.
+
+The optimum of the hybrid at $q=250$ is informative ({f:calibration}). Used alone, that Kalman setting has an error of 0.363 px, more than twice the best value, because it leaves shake in the path. As a target it works best: it stays close to the intended motion, and the L1 stage removes the rest. L1 alone reached 0.307 px at its best setting ($\lambda=5$), the hybrid 0.134 px, and Kalman alone 0.164 px.
+
+## Sealed synthetic tests {#sealed}
+:::table sealed | Mean target error (px) on the sealed batches. Bold marks the lowest value in each column. | w:28,18,18,18,18 num:1
+| Method | Batch 1, whole | Batch 1, transitions | Batch 2, whole | Batch 2, transitions |
+| Gaussian | 0.212 | 0.332 | 0.297 | 0.402 |
+| Kalman | **0.144** | 0.189 | 0.237 | 0.252 |
+| Adaptive Kalman | not tested | not tested | **0.211** | 0.232 |
+| Corner L1 | 0.288 | 0.328 | 0.425 | 0.471 |
+| **Hybrid** | 0.147 | **0.128** | 0.244 | **0.163** |
+
+In transition windows the hybrid's error was 32% lower than Kalman's on batch 1 and 35% lower on batch 2 ({t:sealed}). The result is consistent across clips: {f:sealed} shows a lower error on 22 of the 24 clips that contain transitions. Over whole clips the two methods are about equal, and the figure shows why. The hybrid wins on most pans with a start and a stop, and it loses on *all eight* steady pans. On batch 2 the steady-pan error was 0.603 px against 0.336 px for Kalman.
+
+The answer to Q3 therefore depends on the motion. The hybrid is the best choice around starts and stops, and a Kalman smoother is better for long uniform pans. The adaptive Kalman, designed after batch 1 and tested once on batch 2, had the lowest whole-clip error but did not match the hybrid at transitions.
+
+:::fig sealed 88 | Hybrid against Kalman, one marker per sealed clip (both batches, log scales). Markers below the diagonal are clips where the hybrid is closer to the intended path. Steady pans, in orange, all lie above it.
+
+## NUS benchmark {#nus}
+:::table nus | Results on 24 NUS clips. Shake left is the median over clips; the other columns are means. Bold marks the best stabilizer. | w:22,14,21,13,13,17 num:1
+| Method | Shake left ↓ | Jitter (px/frame²) ↓ | Stability ↑ | Cropping ↑ | Shrunk frames ↓ |
+| Input | 100% | 5.95 | 0.115 | 1.000 | 0 |
+| Gaussian | 83% | 5.27 | 0.199 | 0.949 | 101.5 |
+| Fixed window | 81% | 5.24 | 0.196 | 0.951 | 86.1 |
+| Kalman | 79% | 5.21 | **0.210** | 0.951 | 95.5 |
+| 30/70 blend | 74% | 5.08 | 0.198 | 0.952 | 70.8 |
+| Adaptive Kalman | 72% | 5.00 | 0.208 | 0.952 | 68.8 |
+| First adaptive rule | 71% | 5.02 | 0.192 | **0.953** | 59.4 |
+| Corner L1 | 48% | 4.68 | 0.187 | 0.951 | **0.8** |
+| **Hybrid** | **47%** | **4.64** | 0.198 | 0.950 | 1.0 |
+
+At practically the same cropping score, the hybrid left a median of 47% of the input jitter and Kalman 79% ({t:nus}). Kalman had the higher stability score. The two numbers measure different things: stability rewards a path whose energy lies in slow motion, while jitter measures frame-to-frame acceleration.
+
+:::fig nus_clips 100 | Shake left on every NUS clip, grouped by category. Lower is better, and values above the black line are worse than the unprocessed input. Appendix A lists the numbers.
+
+{f:nus_clips} shows what the median hides. The hybrid had less jitter than Kalman on 14 of 24 clips, with the largest differences on Regular, Running, Crowd and Zooming clips. On most Parallax and QuickRotation clips no method worked well, and on 7 of 24 clips the hybrid's output had at least as much jitter as the input.
+
+:::fig nus_mechanism 97 | Why the methods differ. (a) Smoothers that ignore the crop have their corrections shrunk on 59–102 frames per clip and leave more shake. (b) Ratio of hybrid to Kalman jitter per clip. Below 1 the hybrid is better.
+
+The explanation is the crop. In {f:nus_mechanism}(a) the methods form two groups: those that plan the crop and those that do not. Among the 16 clips outside Parallax and QuickRotation, Kalman was shrunk on more than 20% of the frames in 11, and the hybrid was better in 9 of these, with a median jitter ratio of 0.49. In the other five clips the corrections mostly fitted, and Kalman was better in three. {f:crop} shows the mechanism on one clip.
+
+Corner L1 and the hybrid are nearly equal on NUS (48% and 47%). On real footage the gain over Kalman thus comes mainly from the corner rule. The Kalman target is what makes the path accurate: on known motion, corner L1 alone had 1.7 to 2.9 times the hybrid's error ({t:sealed}). Both parts are needed, for different reasons.
+
+:::fig crop 100 | Crop room on NUS Regular 0. (a) At frame 91 the correction requested by Kalman moves the picture so far that the window (orange) would show an empty border. (b) The hybrid's correction fits. (c) Spare room over the whole clip. Kalman's request does not fit in 109 of 247 frames; the hybrid stays at or above the limit throughout.
+
+## Other real clips {#real}
+:::table real | Fourteen other real clips, means over clips. Jitter is measured on marked static background. | w:28,18,18,18,18 num:1
+| Method | Jitter (px/frame²) ↓ | Stability ↑ | Cropping ↑ | Shrunk frames ↓ |
+| Input | 0.773 | 0.440 | 1.000 | 0 |
+| Kalman | 0.737 | **0.458** | 0.985 | 13.4 |
+| Corner L1 | **0.625** | 0.443 | **0.988** | **0.5** |
+| **Hybrid** | 0.633 | 0.449 | **0.988** | 0.6 |
+
+These clips separate the methods weakly ({t:real}). Most are calm clips with little to remove, and the median shake left was about 92% for both Kalman and the hybrid. The difference in the mean comes mainly from one dark running clip (7.96 → 7.34 for Kalman and 5.85 for the hybrid). The street walk improved clearly with both (0.664 → 0.343 and 0.354). On five clips Kalman and the hybrid both had more jitter than the input. The worst was a clip with strong parallax, where jitter rose from 0.261 to about 0.786 px/frame². The answer to Q4 is therefore conditional: the gain is large where shake is strong and the crop is the bottleneck, and absent on calm or depth-dominated clips.
+
+## Comparison with existing tools {#external}
+Two exploratory comparisons used one common scorer that follows the DIFRINT metric script (homographies from SIFT matches). Its jitter and stability definitions differ from those in {t:nus}, so numbers should be compared only within {t:external}.
+
+:::table external | External comparisons. Shake left is a median; the other columns are means. | w:36,16,16,16,16 num:1
+| Method | Shake left ↓ | Stability ↑ | Cropping ↑ | Distortion ↑ |
+| *Eight clips (six NUS, two walks)* | | | | |
+| FFmpeg `deshake` [@ffmpeg], default settings | 99% | 0.712 | **1.000** | 0.997 |
+| Kalman | 60% | **0.810** | 0.958 | **0.999** |
+| **Hybrid** | **33%** | 0.780 | 0.958 | **0.999** |
+| *Four NUS clips published by the FuSta authors* | | | | |
+| FuSta (published output) | **38%** | **0.897** | **0.992** | 0.955 |
+| **Hybrid** | 55% | 0.862 | 0.948 | **0.998** |
+
+FuSta was not run locally. Its authors publish input and output side by side, so the published input was processed with the hybrid and both outputs were scored with the same code. The neural method is stronger on shake and field of view ({t:external}): it left less shake on three of the four clips, while on Zooming 9 the hybrid left 53% against 74%. The hybrid had the better distortion score on all four, keeps geometry almost unchanged, needs no training, and took 4.1–6.1 s per clip on the laptop CPU with four clips processed in parallel. Four clips selected by the FuSta authors are too few for a general ranking (Q5).
+
+# Discussion
+## A fault found by watching the output {#zoom}
+The first complete version looked better in the numbers than it does now. While the demo was being checked, the hybrid's output on a running clip showed a slow "pumping" zoom. The cause was in the formulation. The corner rule only asks that the window stays inside the frame, and zooming in also satisfies it. The program had found that enlarging the picture buys room for larger shifts ({f:zoom}). This broke the 90% crop requirement without violating any stated constraint.
+
+The zoom rule closed the gap and all studies were repeated. The hybrid's median shake left on NUS went from 40% to 47%, its cropping score from 0.939 to 0.950, and an earlier lead in stability disappeared. The corrected numbers are weaker but comparable at the same crop. Two lessons follow. An optimizer uses every freedom that the constraints leave open. And a metric table should be read together with the video: the cropping score had already shown the problem, but it was noticed on the screen first.
+
+:::fig zoom 86 | Corrections of the hybrid on NUS Running 3 with and without the zoom rule. Without it the program zooms in by up to 20% and shifts the picture by up to 69 px. With the rule the zoom stays within ±2%.
+
+## Limitations
+- **Steady pans.** The L1 objective prefers a few straight segments. On a long uniform pan it places speed changes where none exist ({f:known}, right).
+- **Quick rotation.** A fast turn needs more room than a 10% crop offers. Mean jitter on these clips rose from 9.57 to 10.40 px/frame² with Kalman and to 11.42 with the hybrid.
+- **Depth.** One transform per frame cannot follow near and far objects together. On Parallax clips mean jitter was 3.59 px/frame² for the input, 3.67 for Kalman and 3.75 for the hybrid.
+- **Blur and appearance.** Motion blur inside a frame is not removed, and it is more noticeable once the picture is steady.
+- **Offline use.** The backward Kalman pass and the linear program need the whole clip.
+
+## Validity of the results {#validity}
+Four points limit the conclusions. The zoom rule was added after all results had been seen. No smoother setting was changed, but the final numbers are therefore re-measurements. On the sealed synthetic batches they agree with the first opening; on NUS they changed as described in {s:zoom}. The synthetic scenes are simple and share intended paths within a motion type. Whole-frame jitter on NUS also reacts to people and parallax. Finally, a low jitter value does not prove that intended motion was kept, which is why the synthetic tests are reported beside it. No viewer study was carried out.
+
+## Possible improvements
+The failures point to different remedies. Steady pans could be handled by switching between Kalman and hybrid according to the detected motion. Quick rotation needs a crop that can grow for a short time. Parallax needs a mesh or a 3D motion model as in [@liu]. A live version would need a causal filter and would have to accept its delay.
+
+# Individual contribution and learning outcomes
+This is an individual project, so all responsibilities belong to Yusuf Duman ({student}): the literature review, data preparation, the design and implementation of the pipeline, the experiments, the report, the presentation and the live demonstration. Published algorithms, libraries and data sets are credited in Section 2 and in the references. {t:learn} lists what was learned.
+
+:::table learn | Technical knowledge gained, linked to evidence in this report. | w:46,54
+| Learning outcome | Where it was applied |
+| Why corners can be tracked and edges cannot, and why a pyramid is needed | Tracking design; low-texture and blur tests ({s:matchers}) |
+| How RANSAC separates camera motion from moving objects, and when a consensus can still be wrong | {f:ransac}; the ORB failures in {s:matchers} |
+| Composing and inverting transforms in the correct order | Correction and crop test (Section 3) |
+| Smoothing as filtering, as state estimation and as optimization | {f:filters}, {f:calibration}, the hybrid design |
+| Turning a requirement into a constraint, and what happens when one is missing | Corner rule; zoom fault ({s:zoom}) |
+| Designing a test that can also show a method failing | Sealed batches; steady-pan result ({s:sealed}) |
+
+# Conclusion and future work
+The project set out to remove shake, keep deliberate motion and respect a fixed crop on ordinary hardware. The proposed stabilizer tracks corners with Lucas–Kanade, fits a robust similarity, and replaces simple path smoothing by a Kalman target followed by an L1 program that knows the crop. On 40 sealed synthetic clips it was about as accurate as Kalman over whole clips and about a third more accurate at starts and stops. On 24 benchmark clips it left a median of 47% of the jitter, against 79% for Kalman at the same crop, and needed about one shrunk frame per clip where Kalman needed 96.
+
+The main insight is that the crop belongs inside the smoothing problem. A path that is smooth but cannot be displayed is not a solution, and repairing it afterwards returns the shake. The limits are equally clear: long uniform pans, quick rotations and scenes with strong depth. Future work should first add a motion-dependent choice between Kalman and hybrid, then a crop that can vary slowly, and then a mesh model for parallax, each tested on new sealed clips.
+
+#* References
+:::refs
+
+#* Appendix A. NUS results per clip
+:::csv nus | Whole-frame jitter of the input (px/frame²), shake left, and shrunk frames for each NUS clip. Bold marks the lower value of Kalman and hybrid.
+
+#* Appendix B. Recorded revisions
+:::table revs | Revision and record behind each result in the project repository. | w:46,20,34 small
+| Result | Revision | Record |
+| Matcher, geometry, crop and early smoother studies | bafdd2d, e7680bd, 02e038d, d40d3d4 | `docs/matcher-study`, `geometric-study`, `end-to-end`, `direction-persistence` |
+| Calibration of the smoothers | e250263, 6040dd7 | `docs/hybrid`, `docs/adaptive-kalman` |
+| First opening of sealed batches 1 and 2 | 498f253, abcf5b7 | `docs/hybrid`, `docs/adaptive-kalman` |
+| Final measurements: sealed batches, real clips, NUS | 2f3bf75 | `docs/zoom-bound` |
+| NUS before the zoom rule | c8f72b0 | `docs/nus` |
+| External comparisons | edebfa2 | `docs/sota` |
+| Timing in {t:cost} and illustrations | 626f8db | frozen settings of `stabilizer/methods.py` |
