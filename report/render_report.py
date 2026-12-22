@@ -122,8 +122,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True, help="Repository directory containing docs figures.")
     parser.add_argument("--output", type=Path, default=Path("ceng471-report.pdf"))
+    parser.add_argument("--student-number", help="Include the student number in the local course copy.")
     args = parser.parse_args()
     manuscript = Path(__file__).with_name("ceng471-report.md").read_text(encoding="utf-8")
+    if args.student_number:
+        student_row = "| Student | Yusuf Duman |"
+        manuscript = manuscript.replace(
+            student_row, f"{student_row}\n| Student number | {args.student_number} |", 1
+        )
     doc = SimpleDocTemplate(str(args.output), pagesize=A4, topMargin=71, bottomMargin=60,
                             leftMargin=50, rightMargin=50,
                             title="Adaptive Video Stabilization Using Image Processing Techniques",
