@@ -26,7 +26,7 @@ STYLES = {
     "th": ParagraphStyle("Table heading", fontName="Helvetica-Bold", fontSize=9.1, leading=12, textColor=colors.white),
     "code": ParagraphStyle("Command", fontName="Courier", fontSize=8.8, leading=12.8, textColor=TEAL, backColor=FAINT, borderPadding=7, spaceBefore=4, spaceAfter=11),
     "kicker": ParagraphStyle("Kicker", fontName="Helvetica-Bold", fontSize=10, leading=14, textColor=TEAL, spaceAfter=14),
-    "ref": ParagraphStyle("Reference", fontName="Helvetica", fontSize=9.4, leading=13.5, textColor=INK, spaceAfter=8),
+    "ref": ParagraphStyle("Reference", fontName="Helvetica", fontSize=9.4, leading=12.3, textColor=INK, spaceAfter=4),
 }
 
 
@@ -122,8 +122,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, required=True, help="Repository directory containing docs figures.")
     parser.add_argument("--output", type=Path, default=Path("ceng471-report.pdf"))
+    parser.add_argument("--student-number", help="Include the student number in the local course copy.")
     args = parser.parse_args()
     manuscript = Path(__file__).with_name("ceng471-report.md").read_text(encoding="utf-8")
+    if args.student_number:
+        student_row = "| Student | Yusuf Duman |"
+        manuscript = manuscript.replace(
+            student_row, f"{student_row}\n| Student number | {args.student_number} |", 1
+        )
     doc = SimpleDocTemplate(str(args.output), pagesize=A4, topMargin=71, bottomMargin=60,
                             leftMargin=50, rightMargin=50,
                             title="Adaptive Video Stabilization Using Image Processing Techniques",

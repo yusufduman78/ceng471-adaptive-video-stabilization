@@ -1,0 +1,13 @@
+study,clip,path_from_repo,sha256,source_url,paired_frames,source_fps
+classical,nus_regular_0,outputs/nus-clips/nus_regular_0.mp4,7f72ddf5c422b0277fa74843dbe434bf8dd826b9d291aec6e7a39b4d9902e482,,247,29/1
+classical,nus_regular_1,outputs/nus-clips/nus_regular_1.mp4,252ffa3fd32519a1e31c26a74399064f3c6df0a630e740dc420220e26138fdb9,,300,29/1
+classical,nus_regular_2,outputs/nus-clips/nus_regular_2.mp4,b3145c8b7bcc723f3205ff69a52f7dc0d9e6cc1efd3d02b81aa8accd7de814cf,,300,30/1
+classical,nus_crowd_1,outputs/nus-clips/nus_crowd_1.mp4,28875855b48a145a925ed822a5429838d041e172a2c5e0d54609ed72c59b56b9,,300,30/1
+classical,nus_running_0,outputs/nus-clips/nus_running_0.mp4,6c9f0e74de8ad6e25b5c25b88ba72a6ca1fffac3718d29389c2f78bfcde6679f,,268,30/1
+classical,nus_zooming_0,outputs/nus-clips/nus_zooming_0.mp4,7b80b8433f508711a617eff809f276dfc0b3e8f332270983bd5697f6954db82f,,300,30/1
+classical,walk_street,outputs/followup-clips/walk_street.mp4,356fb7de0c478c4dff164da0159609084285ed2cdd7f1faaa7f1a67b9427567a,,180,30/1
+classical,walk_courtyard,outputs/followup-clips/walk_courtyard.mp4,8b99a51d154ce8f776a0d3a85e512b01920f853148ce7cc81737d1a6dee47f33,,180,30/1
+fusta,Crowd_21,data/raw/fusta/Crowd_21.mp4,00a6131016f6b946ecfbb605180b853e9842f626f208c7c5d428238f1c7c6869,https://alex04072000.github.io/FuSta/website/slideshow/Crowd_21.mp4,303,50/1
+fusta,Running_2,data/raw/fusta/Running_2.mp4,0cfb08deaef8f6bd58f5903336710b8dafb231ad425b52765148660e56e32718,https://alex04072000.github.io/FuSta/website/slideshow/Running_2.mp4,399,50/1
+fusta,Regular_18,data/raw/fusta/Regular_18.mp4,ede12c4c69d293200a67676391541ec543b70837db4ff90351416597769b91ea,https://alex04072000.github.io/FuSta/website/slideshow/Regular_18.mp4,250,30000/1001
+fusta,Zooming_9,data/raw/fusta/Zooming_9.mp4,c714675883e56955bf57447e0377f90dbf4344427dfddbc4180b1ef18618ba8a,https://alex04072000.github.io/FuSta/website/slideshow/Zooming_9.mp4,303,50/1

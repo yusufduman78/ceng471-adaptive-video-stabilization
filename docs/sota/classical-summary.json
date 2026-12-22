@@ -1,0 +1,62 @@
+{
+ "clips": [
+  "nus_regular_0",
+  "nus_regular_1",
+  "nus_regular_2",
+  "nus_crowd_1",
+  "nus_running_0",
+  "nus_zooming_0",
+  "walk_street",
+  "walk_courtyard"
+ ],
+ "means": {
+  "input": {
+   "project_cropping": 1.0,
+   "project_distortion": 0.9996,
+   "project_stability": 0.1243,
+   "paper_cropping": 0.9999,
+   "paper_distortion": 0.9993,
+   "paper_stability": 0.7339,
+   "paper_stability_t": 0.7717,
+   "paper_stability_r": 0.6961,
+   "output_jitter_px_per_frame2": 5.4135,
+   "median_jitter_left": 1.0
+  },
+  "ffmpeg_deshake": {
+   "project_cropping": 1.0,
+   "project_distortion": 0.9961,
+   "project_stability": 0.0565,
+   "paper_cropping": 0.9998,
+   "paper_distortion": 0.9971,
+   "paper_stability": 0.7123,
+   "paper_stability_t": 0.7755,
+   "paper_stability_r": 0.6491,
+   "output_jitter_px_per_frame2": 5.4887,
+   "median_jitter_left": 0.9944
+  },
+  "kalman": {
+   "project_cropping": 0.9581,
+   "project_distortion": 0.9992,
+   "project_stability": 0.2019,
+   "paper_cropping": 0.9581,
+   "paper_distortion": 0.9991,
+   "paper_stability": 0.8098,
+   "paper_stability_t": 0.8051,
+   "paper_stability_r": 0.8145,
+   "output_jitter_px_per_frame2": 3.9742,
+   "median_jitter_left": 0.5953
+  },
+  "kalman-l1": {
+   "project_cropping": 0.9583,
+   "project_distortion": 0.999,
+   "project_stability": 0.1776,
+   "paper_cropping": 0.9584,
+   "paper_distortion": 0.999,
+   "paper_stability": 0.7796,
+   "paper_stability_t": 0.7912,
+   "paper_stability_r": 0.768,
+   "output_jitter_px_per_frame2": 2.857,
+   "median_jitter_left": 0.3268
+  }
+ }
+}
